@@ -1,4 +1,5 @@
 import json
+from datetime import datetime, timezone
 from uuid import uuid4
 
 from fastapi import APIRouter, HTTPException
@@ -60,15 +61,19 @@ def scan_website(request: WebsiteScanRequest):
                     id,
                     requested_url,
                     status,
-                    result_json
+                    result_json,
+                    scanned_at
                 )
-                VALUES (?, ?, ?, ?)
+                VALUES (?, ?, ?, ?, ?)
                 """,
                 (
                     scan_id,
                     request.url,
-                    "completed",
+                    "restricted" if result.get("status") == "restricted" else "completed",
                     json.dumps(result, ensure_ascii=False, default=str),
+                    datetime.now(timezone.utc).replace(tzinfo=None).isoformat(
+                        timespec="microseconds"
+                    ),
                 ),
             )
     except Exception:

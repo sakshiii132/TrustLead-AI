@@ -1,3 +1,5 @@
+import pytest
+from app.services import website_intelligence as website
 
 from app.services.website_intelligence import (
     extract_website_intelligence,
@@ -167,3 +169,193 @@ def test_rejects_phone_candidates_outside_digit_limits():
         }
         for phone in result["phone_numbers"]
     )
+
+
+
+@pytest.mark.parametrize(
+    "status_code, html, expected_status",
+    [
+        (403, "", "access_forbidden"),
+        (429, "", "rate_limited"),
+        (200, "<html>g-recaptcha</html>", "captcha_detected"),
+        (200, "<html>Access denied</html>", "access_denied"),
+    ],
+)
+def test_scan_stops_when_homepage_restricts_access(
+    monkeypatch,
+    status_code,
+    html,
+    expected_status,
+):
+    monkeypatch.setattr(
+        website,
+        "fetch_public_website",
+        lambda *args, **kwargs: {
+            "requested_url": "https://example.com",
+            "final_url": "https://example.com",
+            "status_code": status_code,
+            "fetched_at": "2026-12-26T00:00:00Z",
+            "html": html,
+            "response_bytes": len(html.encode("utf-8")),
+        },
+    )
+
+    def unexpected_extraction(*args, **kwargs):
+        raise AssertionError(
+            "Restricted website content must not be extracted."
+        )
+
+    monkeypatch.setattr(
+        website,
+        "extract_website_intelligence",
+        unexpected_extraction,
+    )
+
+    result = website.scan_public_website("https://example.com")
+
+    assert result["status"] == "restricted"
+    assert result["access_status"] == expected_status
+    assert result["restriction_detected"] is True
+    assert result["intelligence"] is None
+    assert result["crawl_summary"]["pages_scanned"] == 0
+    assert result["pages"][0]["status"] == "restricted"
+
+@pytest.mark.parametrize(
+    "status_code, html, expected_status",
+    [
+        (403, "", "access_forbidden"),
+        (429, "", "rate_limited"),
+        (200, "<html>g-recaptcha</html>", "captcha_detected"),
+    ],
+)
+def test_restricted_subpage_is_not_extracted(
+    monkeypatch,
+    status_code,
+    html,
+    expected_status,
+):
+    original_extract = website.extract_website_intelligence
+    extracted_urls = []
+
+    homepage_html = """
+    <html>
+        <head><title>Example Company</title></head>
+        <body><h1>Example Company</h1></body>
+    </html>
+    """
+
+    def fake_fetch(url, **kwargs):
+        if url == "https://example.com":
+            return {
+                "requested_url": url,
+                "final_url": url,
+                "status_code": 200,
+                "fetched_at": "2026-12-26T00:00:00Z",
+                "html": homepage_html,
+                "response_bytes": len(homepage_html.encode("utf-8")),
+            }
+
+        return {
+            "requested_url": url,
+            "final_url": url,
+            "status_code": status_code,
+            "fetched_at": "2026-12-26T00:00:00Z",
+            "html": html,
+            "response_bytes": len(html.encode("utf-8")),
+        }
+
+    def tracked_extract(html, source_url):
+        extracted_urls.append(source_url)
+        return original_extract(html, source_url)
+
+    monkeypatch.setattr(website, "fetch_public_website", fake_fetch)
+    monkeypatch.setattr(
+        website,
+        "discover_internal_pages",
+        lambda *args, **kwargs: ["https://example.com/about"],
+    )
+    monkeypatch.setattr(
+        website,
+        "load_robots_policy",
+        lambda *args, **kwargs: (
+            type(
+                "AllowedRobots",
+                (),
+                {"can_fetch": lambda self, agent, url: True},
+            )(),
+            0.0,
+            None,
+        ),
+    )
+    monkeypatch.setattr(
+        website,
+        "extract_website_intelligence",
+        tracked_extract,
+    )
+
+    result = website.scan_public_website("https://example.com")
+
+    assert result["status"] == "success"
+    assert result["crawl_summary"]["pages_scanned"] == 1
+    assert result["crawl_summary"]["pages_restricted"] == 1
+    assert result["crawl_summary"]["pages_failed"] == 0
+    assert extracted_urls == ["https://example.com"]
+
+    restricted = result["crawl_summary"]["failed_pages"][0]
+    assert restricted["status"] == "restricted"
+    assert restricted["access_status"] == expected_status
+    assert restricted["restriction_detected"] is True
+
+
+def test_normal_subpage_is_scanned_successfully(monkeypatch):
+    homepage_html = """
+    <html>
+        <head><title>Example Company</title></head>
+        <body><h1>Example Company</h1></body>
+    </html>
+    """
+    about_html = """
+    <html>
+        <head><title>About Example</title></head>
+        <body><h1>About our company</h1></body>
+    </html>
+    """
+
+    def fake_fetch(url, **kwargs):
+        html = homepage_html if url == "https://example.com" else about_html
+        return {
+            "requested_url": url,
+            "final_url": url,
+            "status_code": 200,
+            "fetched_at": "2026-12-26T00:00:00Z",
+            "html": html,
+            "response_bytes": len(html.encode("utf-8")),
+        }
+
+    monkeypatch.setattr(website, "fetch_public_website", fake_fetch)
+    monkeypatch.setattr(
+        website,
+        "discover_internal_pages",
+        lambda *args, **kwargs: ["https://example.com/about"],
+    )
+    monkeypatch.setattr(
+        website,
+        "load_robots_policy",
+        lambda *args, **kwargs: (
+            type(
+                "AllowedRobots",
+                (),
+                {"can_fetch": lambda self, agent, url: True},
+            )(),
+            0.0,
+            None,
+        ),
+    )
+
+    result = website.scan_public_website("https://example.com")
+
+    assert result["status"] == "success"
+    assert result["crawl_summary"]["pages_scanned"] == 2
+    assert result["crawl_summary"]["pages_restricted"] == 0
+    assert result["crawl_summary"]["pages_failed"] == 0
+    assert len(result["pages"]) == 2

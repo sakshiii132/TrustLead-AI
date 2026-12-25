@@ -148,7 +148,10 @@ def fetch_public_website(
                 continue
 
             if response.status >= 400:
-                if response.status in (allowed_statuses or set()):
+                if (
+                    response.status in (allowed_statuses or set())
+                    or response.status in {403, 429}
+                ):
                     return {
                         "requested_url": url,
                         "final_url": current_url,
@@ -622,6 +625,42 @@ def scan_public_website(url: str) -> dict:
     """
 
     homepage = fetch_public_website(url)
+
+    restriction = detect_access_restriction(
+        status_code=homepage["status_code"],
+        html=homepage.get("html", ""),
+    )
+
+    if restriction:
+        return {
+            "status": "restricted",
+            **restriction,
+            "requested_url": homepage["requested_url"],
+            "final_url": homepage["final_url"],
+            "http_status": homepage["status_code"],
+            "fetched_at": homepage["fetched_at"],
+            "intelligence": None,
+            "pages": [{
+                "status": "restricted",
+                "requested_url": homepage["requested_url"],
+                "final_url": homepage["final_url"],
+                "http_status": homepage["status_code"],
+                "fetched_at": homepage["fetched_at"],
+                **restriction,
+            }],
+            "crawl_summary": {
+                "maximum_pages": MAX_CRAWL_PAGES,
+                "pages_scanned": 0,
+                "pages_failed": 0,
+                "pages_skipped": 0,
+                "failed_pages": [],
+            },
+            "verification_note": (
+                "No company information was extracted because "
+                "the website restricts automated access."
+            ),
+        }
+
     total_response_bytes = homepage.get(
         "response_bytes",
         len(homepage["html"].encode("utf-8")),
@@ -709,6 +748,22 @@ def scan_public_website(url: str) -> dict:
                 allowed_origin=root_url,
                 max_response_bytes=min(MAX_RESPONSE_BYTES, remaining_bytes),
             )
+
+            page_restriction = detect_access_restriction(
+                status_code=fetched["status_code"],
+                html=fetched.get("html", ""),
+            )
+
+            if page_restriction:
+                failed_pages.append({
+                    "requested_url": page_url,
+                    "final_url": fetched["final_url"],
+                    "status": "restricted",
+                    "http_status": fetched["status_code"],
+                    **page_restriction,
+                })
+                continue
+
             total_response_bytes += fetched.get(
                 "response_bytes",
                 len(fetched["html"].encode("utf-8")),
@@ -860,6 +915,10 @@ def scan_public_website(url: str) -> dict:
                 item for item in failed_pages
                 if item["status"] == "skipped"
             ]),
+            "pages_restricted": len([
+                item for item in failed_pages
+                if item["status"] == "restricted"
+            ]),
             "failed_pages": failed_pages,
         },
         "verification_note": (
@@ -867,3 +926,64 @@ def scan_public_website(url: str) -> dict:
             "website content. It has not been independently verified."
         ),
     }
+
+# ---------------------------------------------------------
+# Website access restriction detection
+# ---------------------------------------------------------
+
+def detect_access_restriction(
+    status_code: int,
+    html: str = "",
+) -> dict | None:
+    """Identify access restrictions without attempting to bypass them."""
+
+    if status_code == 403:
+        return {
+            "access_status": "access_forbidden",
+            "restriction_detected": True,
+            "restriction_reason": "The website returned HTTP 403 Forbidden.",
+        }
+
+    if status_code == 429:
+        return {
+            "access_status": "rate_limited",
+            "restriction_detected": True,
+            "restriction_reason": "The website returned HTTP 429 Too Many Requests.",
+        }
+
+    content = (html or "").lower()
+
+    captcha_signals = (
+        "captcha",
+        "g-recaptcha",
+        "hcaptcha",
+        "cf-chl-",
+        "challenge-platform",
+        "verify you are human",
+        "verify that you are human",
+        "are you a human",
+    )
+
+    if any(signal in content for signal in captcha_signals):
+        return {
+            "access_status": "captcha_detected",
+            "restriction_detected": True,
+            "restriction_reason": "The website appears to require CAPTCHA verification.",
+        }
+
+    access_denied_signals = (
+        "access denied",
+        "you don't have permission to access",
+        "you do not have permission to access",
+        "request blocked",
+        "access to this page has been denied",
+    )
+
+    if any(signal in content for signal in access_denied_signals):
+        return {
+            "access_status": "access_denied",
+            "restriction_detected": True,
+            "restriction_reason": "The website content indicates that access is denied.",
+        }
+
+    return None

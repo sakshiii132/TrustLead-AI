@@ -292,3 +292,68 @@ def test_website_history_limit_is_capped_at_100():
     assert response.status_code == 200
     assert response.json()["total"] <= 100
     assert len(response.json()["history"]) <= 100
+
+def test_restricted_scan_is_saved_to_history(monkeypatch):
+    from app.database.db import get_connection
+
+    url = "https://restricted-history-pytest.example.com"
+
+    monkeypatch.setattr(
+        website_route,
+        "validate_public_url",
+        lambda value: {"valid": True},
+    )
+    monkeypatch.setattr(
+        website_route,
+        "scan_public_website",
+        lambda value: {
+            "status": "restricted",
+            "access_status": "access_forbidden",
+            "restriction_detected": True,
+            "requested_url": value,
+            "final_url": value,
+            "http_status": 403,
+            "intelligence": None,
+            "verification_note": (
+                "No company information was extracted because "
+                "the website restricts automated access."
+            ),
+        },
+    )
+
+    try:
+        response = client.post(
+            "/api/website-intelligence/scan",
+            json={"url": url},
+        )
+
+        assert response.status_code == 200
+
+        data = response.json()
+        assert data["status"] == "restricted"
+        assert data["access_status"] == "access_forbidden"
+        assert data["restriction_detected"] is True
+        assert data["intelligence"] is None
+
+        history_response = client.get(
+            "/api/website-intelligence/history",
+            params={"limit": 100},
+        )
+
+        assert history_response.status_code == 200
+
+        matching = [
+            item for item in history_response.json()["history"]
+            if item["requested_url"] == url
+        ]
+
+        assert len(matching) == 1
+        assert matching[0]["status"] == "restricted"
+        assert matching[0]["result"]["access_status"] == "access_forbidden"
+
+    finally:
+        with get_connection() as connection:
+            connection.execute(
+                "DELETE FROM website_scan_history WHERE requested_url = ?",
+                (url,),
+            )
