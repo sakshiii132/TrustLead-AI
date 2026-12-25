@@ -327,3 +327,14 @@ def test_fetch_returns_structured_restriction_status(monkeypatch, status):
     assert result["status_code"] == status
     assert result["html"] == ""
     assert connection.closed
+
+def test_detects_request_has_been_blocked_html():
+    result = website.detect_access_restriction(
+        200,
+        "<html><body>Your request has been blocked. "
+        "This could be due to several reasons.</body></html>",
+    )
+
+    assert result is not None
+    assert result["access_status"] == "access_denied"
+    assert result["restriction_detected"] is True

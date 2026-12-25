@@ -976,6 +976,7 @@ def detect_access_restriction(
         "you don't have permission to access",
         "you do not have permission to access",
         "request blocked",
+        "request has been blocked",
         "access to this page has been denied",
     )
 
