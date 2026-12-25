@@ -322,6 +322,22 @@ def _initialize_sqlite():
             ON dataset_records (dataset_id)
         """)
 
+        connection.execute("""
+            CREATE TABLE IF NOT EXISTS website_scan_history (
+                id TEXT PRIMARY KEY,
+                requested_url TEXT NOT NULL,
+                status TEXT NOT NULL,
+                result_json TEXT NOT NULL,
+                scanned_at TEXT DEFAULT CURRENT_TIMESTAMP
+            )
+        """)
+
+        connection.execute("""
+            CREATE INDEX IF NOT EXISTS idx_website_scan_history_date
+            ON website_scan_history (scanned_at)
+        """)
+
+
 
 def _initialize_postgres():
     with get_connection() as connection:
@@ -443,4 +459,19 @@ def _initialize_postgres():
                 value
             )
             WHERE dataset_id IS NOT NULL
+        """)
+
+        connection.execute("""
+            CREATE TABLE IF NOT EXISTS website_scan_history (
+                id TEXT PRIMARY KEY,
+                requested_url TEXT NOT NULL,
+                status TEXT NOT NULL,
+                result_json TEXT NOT NULL,
+                scanned_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+            )
+        """)
+
+        connection.execute("""
+            CREATE INDEX IF NOT EXISTS idx_website_scan_history_date
+            ON website_scan_history (scanned_at)
         """)

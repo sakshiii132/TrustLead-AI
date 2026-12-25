@@ -1,6 +1,10 @@
-﻿from fastapi import APIRouter, HTTPException
+import json
+from uuid import uuid4
+
+from fastapi import APIRouter, HTTPException
 from pydantic import BaseModel, Field
 
+from app.database.db import get_connection
 from app.services.website_verification import validate_public_url
 from app.services.website_intelligence import scan_public_website
 
@@ -18,10 +22,11 @@ class WebsiteScanRequest(BaseModel):
 @router.post("/scan")
 def scan_website(request: WebsiteScanRequest):
     """
-    Extract publicly accessible company website information.
+    Scan a publicly accessible company website.
 
-    Extracted information is returned as unverified intelligence.
-    It is not automatically saved as evidence.
+    Successful scan results are stored in scan history.
+    Extracted information remains unverified and is not
+    automatically saved as evidence.
     """
 
     try:
@@ -33,16 +38,87 @@ def scan_website(request: WebsiteScanRequest):
         ) from None
 
     try:
-        return scan_public_website(request.url)
-
+        result = scan_public_website(request.url)
     except ValueError as exc:
         raise HTTPException(
             status_code=502,
             detail=str(exc),
         ) from None
-
     except Exception:
         raise HTTPException(
             status_code=502,
             detail="The website could not be scanned due to an internal processing error.",
+        ) from None
+
+    scan_id = str(uuid4())
+
+    try:
+        with get_connection() as connection:
+            connection.execute(
+                """
+                INSERT INTO website_scan_history (
+                    id,
+                    requested_url,
+                    status,
+                    result_json
+                )
+                VALUES (?, ?, ?, ?)
+                """,
+                (
+                    scan_id,
+                    request.url,
+                    "completed",
+                    json.dumps(result, ensure_ascii=False, default=str),
+                ),
+            )
+    except Exception:
+        raise HTTPException(
+            status_code=500,
+            detail="The website scan completed, but its history could not be saved.",
+        ) from None
+
+    return result
+
+
+@router.get("/history")
+def get_website_scan_history(limit: int = 50):
+    """
+    Retrieve recent website scans, newest first.
+    Maximum 100 records per request.
+    """
+
+    limit = max(1, min(limit, 100))
+
+    try:
+        with get_connection() as connection:
+            rows = connection.execute(
+                """
+                SELECT id, requested_url, status, result_json, scanned_at
+                FROM website_scan_history
+                ORDER BY scanned_at DESC, id DESC
+                LIMIT ?
+                """,
+                (limit,),
+            ).fetchall()
+
+        history = []
+
+        for row in rows:
+            history.append({
+                "id": row["id"],
+                "requested_url": row["requested_url"],
+                "status": row["status"],
+                "result": json.loads(row["result_json"]),
+                "scanned_at": str(row["scanned_at"]),
+            })
+
+        return {
+            "total": len(history),
+            "history": history,
+        }
+
+    except Exception:
+        raise HTTPException(
+            status_code=500,
+            detail="Website scan history could not be retrieved.",
         ) from None
