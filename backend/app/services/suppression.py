@@ -1,4 +1,4 @@
-from app.database.db import get_connection
+from app.database.db import get_connection, is_postgres
 
 
 class SuppressedContactError(Exception):
@@ -52,35 +52,59 @@ def add_suppression_record(
         raise ValueError("Added-by field cannot be empty.")
 
     with get_connection() as connection:
-        cursor = connection.execute(
-            """
-            INSERT INTO suppression_records (
-                organization_id,
-                entity_type,
-                identifier,
-                normalized_identifier,
-                reason,
-                added_by
+        if is_postgres():
+            record = connection.execute(
+                """
+                INSERT INTO suppression_records (
+                    organization_id,
+                    entity_type,
+                    identifier,
+                    normalized_identifier,
+                    reason,
+                    added_by
+                )
+                VALUES (?, ?, ?, ?, ?, ?)
+                RETURNING *
+                """,
+                (
+                    organization_id,
+                    entity_type,
+                    identifier.strip(),
+                    normalized,
+                    reason.strip(),
+                    added_by.strip()
+                )
+            ).fetchone()
+        else:
+            cursor = connection.execute(
+                """
+                INSERT INTO suppression_records (
+                    organization_id,
+                    entity_type,
+                    identifier,
+                    normalized_identifier,
+                    reason,
+                    added_by
+                )
+                VALUES (?, ?, ?, ?, ?, ?)
+                """,
+                (
+                    organization_id,
+                    entity_type,
+                    identifier.strip(),
+                    normalized,
+                    reason.strip(),
+                    added_by.strip()
+                )
             )
-            VALUES (?, ?, ?, ?, ?, ?)
-            """,
-            (
-                organization_id,
-                entity_type,
-                identifier.strip(),
-                normalized,
-                reason.strip(),
-                added_by.strip()
-            )
-        )
 
-        record = connection.execute(
-            """
-            SELECT * FROM suppression_records
-            WHERE id = ?
-            """,
-            (cursor.lastrowid,)
-        ).fetchone()
+            record = connection.execute(
+                """
+                SELECT * FROM suppression_records
+                WHERE id = ?
+                """,
+                (cursor.lastrowid,)
+            ).fetchone()
 
         return dict(record)
 
@@ -205,34 +229,60 @@ def record_outreach(
         )
 
     with get_connection() as connection:
-        cursor = connection.execute(
-            """
-            INSERT INTO outreach_history (
-                organization_id,
-                entity_type,
-                identifier,
-                normalized_identifier,
-                channel,
-                campaign,
-                outcome
+        if is_postgres():
+            record = connection.execute(
+                """
+                INSERT INTO outreach_history (
+                    organization_id,
+                    entity_type,
+                    identifier,
+                    normalized_identifier,
+                    channel,
+                    campaign,
+                    outcome
+                )
+                VALUES (?, ?, ?, ?, ?, ?, ?)
+                RETURNING *
+                """,
+                (
+                    organization_id,
+                    entity_type,
+                    identifier.strip(),
+                    normalized,
+                    channel.strip().casefold(),
+                    campaign.strip() if campaign else None,
+                    outcome.strip()
+                )
+            ).fetchone()
+        else:
+            cursor = connection.execute(
+                """
+                INSERT INTO outreach_history (
+                    organization_id,
+                    entity_type,
+                    identifier,
+                    normalized_identifier,
+                    channel,
+                    campaign,
+                    outcome
+                )
+                VALUES (?, ?, ?, ?, ?, ?, ?)
+                """,
+                (
+                    organization_id,
+                    entity_type,
+                    identifier.strip(),
+                    normalized,
+                    channel.strip().casefold(),
+                    campaign.strip() if campaign else None,
+                    outcome.strip()
+                )
             )
-            VALUES (?, ?, ?, ?, ?, ?, ?)
-            """,
-            (
-                organization_id,
-                entity_type,
-                identifier.strip(),
-                normalized,
-                channel.strip().casefold(),
-                campaign.strip() if campaign else None,
-                outcome.strip()
-            )
-        )
 
-        record = connection.execute(
-            "SELECT * FROM outreach_history WHERE id = ?",
-            (cursor.lastrowid,)
-        ).fetchone()
+            record = connection.execute(
+                "SELECT * FROM outreach_history WHERE id = ?",
+                (cursor.lastrowid,)
+            ).fetchone()
 
         return dict(record)
 
