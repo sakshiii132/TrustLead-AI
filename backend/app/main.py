@@ -24,7 +24,7 @@ initialize_database()
 # Configure CORS
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=["http://localhost:5173"],
+    allow_origins=["http://localhost:5173", "https://trust-lead-ai.vercel.app"],
     allow_credentials=True,
     allow_methods=["*"],
     allow_headers=["*"],
@@ -59,3 +59,4 @@ app.include_router(evidence_router)
 app.include_router(suppression_router)
 app.include_router(website_intelligence_router)
 app.include_router(dashboard_router)
+
