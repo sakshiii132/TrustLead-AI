@@ -129,11 +129,12 @@ class PostgresConnection:
         )
 
     def executemany(self, query, parameters):
-        return self._connection.executemany(
+        cursor = self._connection.cursor()
+        cursor.executemany(
             translate_placeholders(query),
             parameters
         )
-
+        return cursor
     def __enter__(self):
         self._connection.__enter__()
         return self
