@@ -1,4 +1,8 @@
 import { useState } from 'react'
+import {
+  Building2, CircleAlert, CircleCheck, ExternalLink, FileText, Globe, Link2,
+  LoaderCircle, Mail, Phone, ScanSearch, ShieldAlert,
+} from 'lucide-react'
 import { API_BASE } from '../config/api'
 import './WebsiteIntelligenceDashboard.css'
 
@@ -80,55 +84,68 @@ function WebsiteIntelligenceDashboard() {
   const failedPages = crawlSummary.failed_pages || []
 
 
+  const scanState = loading
+    ? { tone: 'busy', label: 'Scanning', Icon: LoaderCircle }
+    : error
+      ? { tone: 'failed', label: 'Scan failed', Icon: CircleAlert }
+      : result
+        ? { tone: 'done', label: 'Scan completed', Icon: CircleCheck }
+        : { tone: 'ready', label: 'Ready to scan', Icon: ScanSearch }
+
+  const overview = [
+    { label: 'Pages scanned', value: crawlSummary.pages_scanned ?? scannedPages.length, Icon: FileText },
+    { label: 'Email addresses', value: intelligence?.emails?.length, Icon: Mail },
+    { label: 'Phone numbers', value: intelligence?.phone_numbers?.length, Icon: Phone },
+    { label: 'Social profiles', value: intelligence?.social_profiles?.length, Icon: Link2 },
+  ]
+
   return (
     <main className="website-intelligence-dashboard">
       <header className="website-page-header">
         <div>
-          <span className="website-eyebrow">COMPANY RESEARCH</span>
+          <span className="website-eyebrow">INTELLIGENCE / WEBSITE VERIFICATION</span>
           <h1>Website Intelligence</h1>
           <p>
-            Extract public company information from a website and turn it into
-            structured research data.
+            Scan public business websites to extract useful company intelligence
+            and verification signals.
           </p>
         </div>
-        <span className="website-header-tag">
-          <span className="website-status-dot" />
-          Website scanner
+        <span className={`website-header-tag ${scanState.tone}`} role="status">
+          <scanState.Icon className={loading ? 'website-spin' : ''} size={15} aria-hidden="true" />
+          {scanState.label}
         </span>
       </header>
 
       <section className="website-scan-panel">
-        <div className="website-section-heading">
-          <div>
-            <span className="website-step-label">WEBSITE DISCOVERY</span>
-            <h2>Scan a company website</h2>
-            <p>
-              Enter a publicly accessible website URL to extract its available
-              company information.
-            </p>
-          </div>
-          <div className="website-scan-symbol" aria-hidden="true">↗</div>
-        </div>
-
         <form onSubmit={scanWebsite} className="website-scan-form">
           <label htmlFor="company-website-url">Company website URL</label>
           <div className="website-input-row">
-            <input
-              id="company-website-url"
-              type="url"
-              value={url}
-              onChange={(event) => setUrl(event.target.value)}
-              placeholder="https://www.example.com"
-              maxLength={2048}
-              required
-              disabled={loading}
-            />
+            <div className="website-input-wrap">
+              <Globe size={18} aria-hidden="true" />
+              <input
+                id="company-website-url"
+                type="url"
+                value={url}
+                onChange={(event) => setUrl(event.target.value)}
+                placeholder="https://www.example.com"
+                maxLength={2048}
+                required
+                disabled={loading}
+                aria-describedby="website-url-hint"
+              />
+            </div>
             <button type="submit" disabled={loading}>
+              {loading
+                ? <LoaderCircle className="website-spin" size={16} aria-hidden="true" />
+                : <ScanSearch size={16} aria-hidden="true" />}
               {loading ? 'Scanning website...' : 'Scan website'}
-              {!loading && <span aria-hidden="true"> →</span>}
             </button>
           </div>
-          <p className="website-input-hint">
+          <p className="website-invalid-hint">
+            <CircleAlert size={14} aria-hidden="true" />
+            Enter a full URL, including https:// or http://
+          </p>
+          <p className="website-input-hint" id="website-url-hint">
             Only public HTTP and HTTPS websites are supported. Unsafe or private
             network destinations are rejected by the backend.
           </p>
@@ -136,22 +153,25 @@ function WebsiteIntelligenceDashboard() {
 
         {error && (
           <div className="website-error" role="alert">
-            <strong>Scan unsuccessful</strong>
-            <span>{error}</span>
+            <ShieldAlert size={20} aria-hidden="true" />
+            <div>
+              <strong>Scan unsuccessful</strong>
+              <span>{error}</span>
+            </div>
           </div>
         )}
 
         {loading && (
           <div className="website-loading" role="status">
-            <span className="website-spinner" />
             <span>Retrieving and analyzing public website content...</span>
+            <div className="website-loading-bar" aria-hidden="true" />
           </div>
         )}
       </section>
 
       {!result && !loading && (
         <section className="website-empty-state">
-          <div className="website-empty-icon" aria-hidden="true">⌕</div>
+          <div className="website-empty-icon" aria-hidden="true"><Building2 size={28} /></div>
           <h2>Ready to research a company?</h2>
           <p>
             Scan a website to discover its page information, contact details,
@@ -166,17 +186,24 @@ function WebsiteIntelligenceDashboard() {
         </section>
       )}
 
+      {result && !intelligence && (
+        <p className="website-empty-state">The scan returned no extracted website information.</p>
+      )}
+
       {result && intelligence && (
         <section className="website-results">
           <div className="website-results-heading">
             <div>
               <span className="website-step-label">SCAN RESULTS</span>
-              <h2>
-                {intelligence.company_name_candidate || 'Website overview'}
-              </h2>
-              <p>Public website information extracted successfully.</p>
+              <h2>{intelligence.company_name_candidate || 'Website overview'}</h2>
+              <p>
+                {intelligence.company_name_candidate
+                  ? 'Company name is a candidate taken from the website, not a verified identity.'
+                  : 'Public website information extracted successfully.'}
+              </p>
             </div>
             <span className="website-unverified-badge">
+              <ShieldAlert size={14} aria-hidden="true" />
               Unverified data
             </span>
           </div>
@@ -192,43 +219,29 @@ function WebsiteIntelligenceDashboard() {
           </div>
 
           <div className="website-overview-grid">
-            <article className="website-result-card website-wide-card">
-              <span className="website-card-label">PAGE TITLE</span>
-              <h3>{intelligence.page_title || 'Not available'}</h3>
-              <p>
-                {intelligence.meta_description ||
-                  'No meta description was found on this page.'}
-              </p>
-            </article>
-
-            <article className="website-result-card">
-              <span className="website-card-label">HTTP STATUS</span>
-              <div className="website-large-value">
-                {result.http_status ?? '—'}
-              </div>
-              <p>Website response status</p>
-            </article>
-
-            <article className="website-result-card">
-              <span className="website-card-label">VERIFICATION</span>
-              <div className="website-large-value website-warning-text">
-                Unverified
-              </div>
-              <p>Independent verification pending</p>
-            </article>
+            {overview.map(({ label, value, Icon }) => (
+              <article className="website-metric" key={label}>
+                <Icon size={18} aria-hidden="true" />
+                <span>{label}</span>
+                <strong>{value ?? '—'}</strong>
+              </article>
+            ))}
           </div>
 
+          <section className="website-result-card website-source-card">
+            <h3>Website profile</h3>
+            <dl>
+              <div><dt>Page title</dt><dd>{intelligence.page_title || 'Not available'}</dd></div>
+              <div><dt>Meta description</dt><dd>{intelligence.meta_description || 'No meta description was found on this page.'}</dd></div>
+              <div><dt>Requested URL</dt><dd>{result.requested_url || '—'}</dd></div>
+              <div><dt>Final URL</dt><dd>{result.final_url || '—'}</dd></div>
+              <div><dt>HTTP status</dt><dd>{result.http_status ?? '—'}</dd></div>
+              <div><dt>Extracted at</dt><dd>{intelligence.extracted_at || result.fetched_at || '—'}</dd></div>
+              <div><dt>Source verification status</dt><dd>{intelligence.verification_status || 'unverified'}</dd></div>
+            </dl>
+          </section>
+
           <div className="website-results-grid">
-            <ResultList
-              title="Detected headings"
-              items={intelligence.headings || []}
-              emptyText="No headings detected."
-            />
-            <ResultList
-              title="Email addresses"
-              items={intelligence.emails || []}
-              emptyText="No email addresses detected."
-            />
             <section className="website-result-card website-email-sources">
               <div className="website-email-heading">
                 <div>
@@ -238,7 +251,7 @@ function WebsiteIntelligenceDashboard() {
                   </p>
                 </div>
                 <span className="website-email-count">
-                  {emailSources.length} addresses
+                  {emailSources.length} {emailSources.length === 1 ? 'address' : 'addresses'}
                 </span>
               </div>
 
@@ -278,11 +291,15 @@ function WebsiteIntelligenceDashboard() {
               </p>
             </section>
             <ResultList
+              title="Email addresses"
+              items={intelligence.emails || []}
+              emptyText="No email addresses detected."
+            />
+            <ResultList
               title="Phone numbers"
               items={intelligence.phone_numbers || []}
               emptyText="No phone numbers detected."
             />
-
             <section className="website-result-card">
               <h3>Social profiles</h3>
               {socialProfiles.length > 0 ? (
@@ -295,7 +312,7 @@ function WebsiteIntelligenceDashboard() {
                         target="_blank"
                         rel="noopener noreferrer"
                       >
-                        Open profile ↗
+                        Open profile <ExternalLink size={13} aria-hidden="true" />
                       </a>
                     </li>
                   ))}
@@ -306,7 +323,17 @@ function WebsiteIntelligenceDashboard() {
                 </p>
               )}
             </section>
+            <ResultList
+              title="Detected headings"
+              items={intelligence.headings || []}
+              emptyText="No headings detected."
+            />
           </div>
+
+          <section className="website-result-card website-excerpt-card">
+            <h3>Website content excerpt</h3>
+            <p tabIndex={0}>{intelligence.page_text_excerpt || 'No text excerpt was returned for this page.'}</p>
+          </section>
 
           <section className="website-crawl-section">
             <div className="website-crawl-heading">
@@ -357,7 +384,7 @@ function WebsiteIntelligenceDashboard() {
                           {page.final_url || page.requested_url}
                         </a>
                         <small>
-                          HTTP {page.http_status ?? 'Unavailable'} ? Unverified source
+                          HTTP {page.http_status ?? 'Unavailable'} · Unverified source
                         </small>
                       </div>
                     </li>
@@ -387,35 +414,6 @@ function WebsiteIntelligenceDashboard() {
               </section>
             )}
           </section>
-
-          <section className="website-result-card website-source-card">
-            <h3>Scan source and metadata</h3>
-            <dl>
-              <div>
-                <dt>Requested URL</dt>
-                <dd>{result.requested_url || '—'}</dd>
-              </div>
-              <div>
-                <dt>Final URL</dt>
-                <dd>{result.final_url || '—'}</dd>
-              </div>
-              <div>
-                <dt>Extracted at</dt>
-                <dd>{intelligence.extracted_at || result.fetched_at || '—'}</dd>
-              </div>
-              <div>
-                <dt>Source verification status</dt>
-                <dd>{intelligence.verification_status || 'unverified'}</dd>
-              </div>
-            </dl>
-          </section>
-
-          {intelligence.page_text_excerpt && (
-            <section className="website-result-card website-excerpt-card">
-              <h3>Website content excerpt</h3>
-              <p>{intelligence.page_text_excerpt}</p>
-            </section>
-          )}
 
           <div className="website-results-footer">
             <span>Extraction complete</span>

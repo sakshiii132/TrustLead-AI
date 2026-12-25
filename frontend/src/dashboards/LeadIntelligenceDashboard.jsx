@@ -1,4 +1,10 @@
+import LeadProgress from '../components/LeadProgress'
 import { useMemo, useRef, useState } from 'react'
+import {
+  ArrowRight, Check, CircleAlert, CircleCheck, Columns3, Database, Eye,
+  FileSpreadsheet, FileType, FolderOpen, Gauge, ShieldCheck, SearchCheck,
+  Target, Upload, X,
+} from 'lucide-react'
 import './LeadIntelligenceDashboard.css'
 
 import { API_BASE } from '../config/api'
@@ -190,25 +196,26 @@ function LeadIntelligenceDashboard() {
             quality-checked and prioritized lead intelligence.
           </p>
         </div>
-        <div className="lead-header-tag">
-          <span className="lead-live-dot" />
-          FastAPI connected
-        </div>
+        <LeadProgress
+          hasFile={!!file}
+          uploaded={!!preview}
+          analyzed={!!(quality || scoring || privacy)}
+        />
       </header>
 
       {error && (
         <div className="lead-alert lead-alert-error" role="alert">
-          <span>!</span>
+          <CircleAlert size={18} aria-hidden="true" />
           <p>{error}</p>
-          <button onClick={() => setError('')} aria-label="Dismiss error">×</button>
+          <button type="button" onClick={() => setError('')} aria-label="Dismiss error"><X size={16} aria-hidden="true" /></button>
         </div>
       )}
 
       {success && (
         <div className="lead-alert lead-alert-success" role="status">
-          <span>✓</span>
+          <CircleCheck size={18} aria-hidden="true" />
           <p>{success}</p>
-          <button onClick={() => setSuccess('')} aria-label="Dismiss message">×</button>
+          <button type="button" onClick={() => setSuccess('')} aria-label="Dismiss message"><X size={16} aria-hidden="true" /></button>
         </div>
       )}
 
@@ -245,7 +252,9 @@ function LeadIntelligenceDashboard() {
             onChange={(event) => chooseFile(event.target.files?.[0])}
           />
 
-          <div className="lead-upload-icon">↑</div>
+          <div className="lead-upload-icon" aria-hidden="true">
+            {file ? <FileSpreadsheet size={26} /> : <Upload size={26} />}
+          </div>
 
           <div className="lead-upload-copy">
             <h3>{file ? file.name : 'Drop your dataset here'}</h3>
@@ -262,6 +271,7 @@ function LeadIntelligenceDashboard() {
             className="lead-secondary-button"
             onClick={() => fileInputRef.current?.click()}
           >
+            <FolderOpen size={16} aria-hidden="true" />
             Browse files
           </button>
         </div>
@@ -275,7 +285,7 @@ function LeadIntelligenceDashboard() {
             disabled={!file || !!loading}
           >
             {loading === 'upload' ? 'Uploading...' : 'Upload dataset'}
-            <span>→</span>
+            <ArrowRight size={16} aria-hidden="true" />
           </button>
         </div>
       </section>
@@ -284,25 +294,25 @@ function LeadIntelligenceDashboard() {
         <>
           <section className="lead-stats-grid">
             <article className="lead-stat-card">
-              <span className="lead-stat-icon blue">▤</span>
+              <span className="lead-stat-icon blue" aria-hidden="true"><Database size={19} /></span>
               <p>Total records</p>
               <strong>{formatNumber(preview.total_records)}</strong>
               <span className="lead-stat-note">Uploaded dataset</span>
             </article>
             <article className="lead-stat-card">
-              <span className="lead-stat-icon violet">▦</span>
+              <span className="lead-stat-icon violet" aria-hidden="true"><Columns3 size={19} /></span>
               <p>Total columns</p>
               <strong>{formatNumber(preview.total_columns)}</strong>
               <span className="lead-stat-note">Detected fields</span>
             </article>
             <article className="lead-stat-card">
-              <span className="lead-stat-icon green">✓</span>
+              <span className="lead-stat-icon green" aria-hidden="true"><Eye size={19} /></span>
               <p>Preview records</p>
               <strong>{formatNumber(preview.preview_rows)}</strong>
               <span className="lead-stat-note">Rows returned by API</span>
             </article>
             <article className="lead-stat-card">
-              <span className="lead-stat-icon amber">◷</span>
+              <span className="lead-stat-icon amber" aria-hidden="true"><FileType size={19} /></span>
               <p>File format</p>
               <strong>{preview.file_type}</strong>
               <span className="lead-stat-note">{preview.filename}</span>
@@ -320,46 +330,52 @@ function LeadIntelligenceDashboard() {
 
             <div className="lead-analysis-actions">
               <button
+                type="button"
                 className={`lead-analysis-card ${loading === 'quality' ? 'is-loading' : ''}`}
                 onClick={() => runAnalysis('quality')}
                 disabled={!!loading}
               >
-                <span className="lead-action-icon blue">◈</span>
+                <span className="lead-action-icon blue" aria-hidden="true"><SearchCheck size={22} /></span>
                 <span className="lead-action-content">
+                  <span className="lead-action-category">Quality</span>
                   <strong>Data quality</strong>
                   <small>Missing values, duplicates and email validation</small>
-                  <b>{loading === 'quality' ? 'Analyzing...' : quality ? 'Run again →' : 'Analyze dataset →'}</b>
+                  <b>{loading === 'quality' ? 'Analyzing...' : quality ? 'Run again' : 'Analyze dataset'}<ArrowRight size={15} aria-hidden="true" /></b>
                 </span>
-                {quality && <span className="lead-complete-mark">✓</span>}
+                {quality && <span className="lead-complete-mark" role="img" aria-label="Completed"><Check size={14} /></span>}
               </button>
 
               <button
+                type="button"
                 className={`lead-analysis-card ${loading === 'scoring' ? 'is-loading' : ''}`}
                 onClick={() => runAnalysis('scoring')}
                 disabled={!!loading || missingScoringColumns.length > 0}
                 title={missingScoringColumns.length ? `Missing columns: ${missingScoringColumns.join(', ')}` : ''}
               >
-                <span className="lead-action-icon violet">◎</span>
+                <span className="lead-action-icon violet" aria-hidden="true"><Target size={22} /></span>
                 <span className="lead-action-content">
+                  <span className="lead-action-category">Prioritization</span>
                   <strong>Lead scoring</strong>
                   <small>Prioritize prospects using your existing scoring rules</small>
-                  <b>{loading === 'scoring' ? 'Scoring...' : scoring ? 'Run again →' : 'Score leads →'}</b>
+                  <b>{loading === 'scoring' ? 'Scoring...' : scoring ? 'Run again' : 'Score leads'}<ArrowRight size={15} aria-hidden="true" /></b>
                 </span>
-                {scoring && <span className="lead-complete-mark">✓</span>}
+                {scoring && <span className="lead-complete-mark" role="img" aria-label="Completed"><Check size={14} /></span>}
               </button>
 
               <button
+                type="button"
                 className={`lead-analysis-card ${loading === 'privacy' ? 'is-loading' : ''}`}
                 onClick={() => runAnalysis('privacy')}
                 disabled={!!loading}
               >
-                <span className="lead-action-icon green">⌑</span>
+                <span className="lead-action-icon green" aria-hidden="true"><ShieldCheck size={22} /></span>
                 <span className="lead-action-content">
+                  <span className="lead-action-category">Privacy</span>
                   <strong>Privacy analysis</strong>
                   <small>Detect potential email and phone information</small>
-                  <b>{loading === 'privacy' ? 'Scanning...' : privacy ? 'Run again →' : 'Scan dataset →'}</b>
+                  <b>{loading === 'privacy' ? 'Scanning...' : privacy ? 'Run again' : 'Scan dataset'}<ArrowRight size={15} aria-hidden="true" /></b>
                 </span>
-                {privacy && <span className="lead-complete-mark">✓</span>}
+                {privacy && <span className="lead-complete-mark" role="img" aria-label="Completed"><Check size={14} /></span>}
               </button>
             </div>
 
@@ -383,6 +399,7 @@ function LeadIntelligenceDashboard() {
             <div className="lead-tabs" role="tablist">
               {tabs.map((tab) => (
                 <button
+                  type="button"
                   key={tab.id}
                   role="tab"
                   aria-selected={activeTab === tab.id}
@@ -390,7 +407,7 @@ function LeadIntelligenceDashboard() {
                   onClick={() => setActiveTab(tab.id)}
                 >
                   {tab.label}
-                  {tab.ready && <span className="lead-tab-check">✓</span>}
+                  {tab.ready && <Check className="lead-tab-check" size={14} aria-label="ready" />}
                 </button>
               ))}
             </div>
@@ -404,28 +421,32 @@ function LeadIntelligenceDashboard() {
                   </div>
                   <span>{preview.total_records} total records</span>
                 </div>
-                <div className="lead-table-scroll">
-                  <table className="lead-data-table">
-                    <thead>
-                      <tr>
-                        {columns.map((column) => <th key={column}>{column}</th>)}
-                      </tr>
-                    </thead>
-                    <tbody>
-                      {preview.preview.map((row, index) => (
-                        <tr key={index}>
-                          {columns.map((column) => (
-                            <td key={column}>
-                              {row[column] === null || row[column] === ''
-                                ? <span className="lead-empty-cell">—</span>
-                                : String(row[column])}
-                            </td>
-                          ))}
+                {preview.preview.length === 0 ? (
+                  <div className="lead-empty-analysis"><p>No records to preview.</p></div>
+                ) : (
+                  <div className="lead-table-scroll">
+                    <table className="lead-data-table">
+                      <thead>
+                        <tr>
+                          {columns.map((column) => <th key={column}>{column}</th>)}
                         </tr>
-                      ))}
-                    </tbody>
-                  </table>
-                </div>
+                      </thead>
+                      <tbody>
+                        {preview.preview.map((row, index) => (
+                          <tr key={index}>
+                            {columns.map((column) => (
+                              <td key={column}>
+                                {row[column] === null || row[column] === ''
+                                  ? <span className="lead-empty-cell">—</span>
+                                  : String(row[column])}
+                              </td>
+                            ))}
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
+                  </div>
+                )}
               </div>
             )}
 
@@ -498,6 +519,7 @@ function LeadIntelligenceDashboard() {
                         value={search}
                         onChange={(event) => setSearch(event.target.value)}
                         placeholder="Search company or priority..."
+                        aria-label="Search company or priority"
                       />
                     </div>
                     <div className="lead-table-scroll">
@@ -575,7 +597,7 @@ function LeadIntelligenceDashboard() {
 
       {!preview && (
         <section className="lead-empty-workspace">
-          <div className="lead-empty-illustration">▤</div>
+          <div className="lead-empty-illustration" aria-hidden="true"><Database size={30} /></div>
           <h2>Your intelligence workspace is ready</h2>
           <p>Upload a dataset to preview your records, evaluate data quality, score leads and inspect potential personal information.</p>
         </section>
@@ -596,7 +618,7 @@ function ReportMetric({ label, value, tone = '' }) {
 function EmptyAnalysis({ message }) {
   return (
     <div className="lead-empty-analysis">
-      <span>◈</span>
+      <Gauge size={30} aria-hidden="true" />
       <h3>No analysis available yet</h3>
       <p>{message}</p>
     </div>
@@ -631,3 +653,5 @@ function MaskedDataTable({ rows }) {
 }
 
 export default LeadIntelligenceDashboard
+
+

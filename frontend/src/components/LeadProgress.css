@@ -1,0 +1,113 @@
+.lead-progress {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 12px;
+}
+
+.lead-backend-status {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 12px;
+  border: 1px solid;
+  border-radius: 99px;
+  font-size: 11px;
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.lead-backend-status.online {
+  color: #35d6a0;
+  background: #0b2420;
+  border-color: #1f5c52;
+}
+
+.lead-backend-status.offline {
+  color: #fda4af;
+  background: #2a101b;
+  border-color: #5c2437;
+}
+
+.lead-backend-status.checking {
+  color: #f4b860;
+  background: #2a2112;
+  border-color: #5c4a24;
+}
+
+.lead-status-dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: currentColor;
+}
+
+.lead-backend-status.online .lead-status-dot {
+  animation: lead-status-pulse 2s infinite;
+}
+
+.lead-progress-steps {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.lead-progress-step {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  color: #9aaac8;
+  font-size: 11px;
+  white-space: nowrap;
+}
+
+.lead-step-icon {
+  display: grid;
+  place-items: center;
+  width: 20px;
+  height: 20px;
+  border: 1px solid #24324f;
+  border-radius: 50%;
+}
+
+.lead-progress-step.completed {
+  color: #35d6a0;
+}
+
+.lead-progress-step.completed .lead-step-icon {
+  color: #04101f;
+  background: #35d6a0;
+  border-color: #35d6a0;
+}
+
+.lead-step-line {
+  width: 15px;
+  height: 1px;
+  background: #24324f;
+}
+
+@keyframes lead-status-pulse {
+  50% { opacity: .35; }
+}
+
+@media (max-width: 650px) {
+  .lead-progress {
+    align-items: flex-start;
+    width: 100%;
+  }
+
+  .lead-progress-steps {
+    flex-wrap: wrap;
+  }
+
+  .lead-step-line {
+    display: none;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .lead-progress * {
+    animation: none !important;
+    transition: none !important;
+  }
+}

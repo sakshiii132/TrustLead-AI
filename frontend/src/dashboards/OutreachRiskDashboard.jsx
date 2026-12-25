@@ -1,4 +1,8 @@
 import { useEffect, useState } from 'react'
+import {
+  Ban, CircleAlert, CircleCheck, Database, Inbox, LoaderCircle, Plus,
+  RefreshCw, ShieldBan, ShieldCheck, TriangleAlert, Users,
+} from 'lucide-react'
 import './OutreachRiskDashboard.css'
 
 import { API_BASE } from '../config/api'
@@ -307,45 +311,88 @@ function OutreachRiskDashboard() {
     }
   }
 
+  const activeCount = suppressionRecords.filter((record) => record.active === 1).length
+  const recordsAvailable = !recordsLoading && !(recordsError && suppressionRecords.length === 0)
+  const hasResults = screeningResults.length > 0
+  const blockedCount = screeningResults.filter((item) => item.is_blocked).length
+  const clearCount = screeningResults.length - blockedCount
+  const uncheckedCount = screeningResults.filter((item) => item.checks.length === 0).length
+
+  const metrics = [
+    { label: 'Active suppressions', value: recordsAvailable ? activeCount : null, note: 'Records currently marked active', icon: ShieldBan, tone: 'cyan' },
+    { label: 'Contacts in dataset', value: dataset?.total_records ?? null, note: 'From the shared dataset', icon: Users, tone: 'blue' },
+    { label: 'Blocked contacts', value: hasResults ? blockedCount : null, note: hasResults ? 'Do not contact' : 'Run bulk screening', icon: Ban, tone: 'bad' },
+    { label: 'Clear contacts', value: hasResults ? clearCount : null, note: hasResults ? 'No suppression match' : 'Run bulk screening', icon: CircleCheck, tone: 'ok' },
+  ]
+
+  const renderCheck = (check) => {
+    if (!check) return <span className="outreach-muted">Not checked</span>
+    if (!check.is_suppressed) return <span className="outreach-check-clear">Clear</span>
+    return <span className="outreach-check-blocked">Suppressed: {check.reason || 'Restricted'}</span>
+  }
+
   return (
     <main className="dashboard-content outreach-dashboard">
-      <div className="outreach-heading">
+      <header className="outreach-heading">
         <div>
-          <p className="eyebrow">TRUSTLEAD AI WORKSPACE</p>
-          <h1>Outreach Risk & Suppression Guard</h1>
+          <p className="eyebrow">INTELLIGENCE / OUTREACH COMPLIANCE</p>
+          <h1>Outreach Risk</h1>
           <p className="page-description">
-            Protect sales outreach by identifying suppressed companies
-            and contacts before engagement.
+            Protect your outreach workflows with suppression intelligence and contact screening.
           </p>
         </div>
 
-        <button
-          type="button"
-          className="outreach-refresh-button"
-          onClick={loadSharedDataset}
-          disabled={loading}
-        >
-          {loading ? 'Loading...' : 'Refresh dataset'}
-        </button>
-      </div>
+        <div className="outreach-heading-actions">
+          <span className={`outreach-connection ${dataset ? 'connected' : ''}`} role="status">
+            <Database size={15} aria-hidden="true" />
+            {loading ? 'Checking dataset...' : dataset ? 'Shared dataset connected' : 'No shared dataset'}
+          </span>
+          <button
+            type="button"
+            className="outreach-refresh-button"
+            onClick={loadSharedDataset}
+            disabled={loading}
+          >
+            <RefreshCw size={15} aria-hidden="true" />
+            {loading ? 'Loading...' : 'Refresh dataset'}
+          </button>
+          <a className="outreach-screen-button" href="#suppression-identifier">
+            <Plus size={16} aria-hidden="true" />
+            Add suppression
+          </a>
+        </div>
+      </header>
+
+      <section className="outreach-metrics" aria-label="Outreach risk overview">
+        {metrics.map(({ label, value, note, icon: Icon, tone }) => (
+          <article className="outreach-metric" key={label}>
+            <i className={`outreach-metric-icon ${tone}`} aria-hidden="true"><Icon size={19} /></i>
+            <span>{label}</span>
+            <strong className={value === null ? 'unavailable' : ''}>{value === null ? 'Not available' : value}</strong>
+            <small>{note}</small>
+          </article>
+        ))}
+      </section>
 
       <section className="outreach-section">
         <div className="outreach-section-heading">
           <div>
-            <h2>Shared workspace dataset</h2>
-            <p>
-              Using the dataset already uploaded through Lead Intelligence.
-            </p>
+            <h2>Bulk contact screening</h2>
+            <p>Uses the dataset already uploaded through Lead Intelligence.</p>
           </div>
           <span className="outreach-status">Shared dataset</span>
         </div>
 
         {loading && (
-          <p className="outreach-message">Loading your shared dataset...</p>
+          <p className="outreach-message" role="status">
+            <LoaderCircle className="outreach-spin" size={17} aria-hidden="true" />
+            Loading your shared dataset...
+          </p>
         )}
 
         {error && (
-          <div className="outreach-message outreach-error">
+          <div className="outreach-message outreach-error" role="alert">
+            <CircleAlert size={17} aria-hidden="true" />
             {error}
           </div>
         )}
@@ -353,20 +400,100 @@ function OutreachRiskDashboard() {
         {dataset && (
           <>
             <div className="outreach-dataset-summary">
-              <div>
-                <span>Dataset</span>
-                <strong>{dataset.filename}</strong>
-              </div>
-              <div>
-                <span>Total records</span>
-                <strong>{dataset.total_records}</strong>
-              </div>
-              <div>
-                <span>Total columns</span>
-                <strong>{dataset.total_columns}</strong>
-              </div>
+              <div><span>Dataset</span><strong>{dataset.filename}</strong></div>
+              <div><span>Total records</span><strong>{dataset.total_records}</strong></div>
+              <div><span>Total columns</span><strong>{dataset.total_columns}</strong></div>
             </div>
 
+            <div className="outreach-screening-actions">
+              <div>
+                <h3>Suppression screening</h3>
+                <p>
+                  Checks each company and email against your suppression list.
+                  Phone numbers are not checked by bulk screening.
+                </p>
+              </div>
+              <button
+                type="button"
+                className="outreach-screen-button"
+                onClick={runBulkScreening}
+                disabled={screening || loading || records.length === 0}
+              >
+                {screening
+                  ? <LoaderCircle className="outreach-spin" size={16} aria-hidden="true" />
+                  : <ShieldCheck size={16} aria-hidden="true" />}
+                {screening ? 'Screening records...' : 'Run bulk screening'}
+              </button>
+            </div>
+
+            {screeningError && (
+              <div className="outreach-message outreach-error" role="alert">
+                <CircleAlert size={17} aria-hidden="true" />
+                {screeningError}
+              </div>
+            )}
+
+            {hasResults && (
+              <div className="outreach-screening-results">
+                <h3>Screening results</h3>
+
+                <div className="outreach-result-summary">
+                  <div><span>Records screened</span><strong>{screeningResults.length}</strong></div>
+                  <div className="blocked"><span>Blocked records</span><strong>{blockedCount}</strong></div>
+                  <div className="clear"><span>Clear records</span><strong>{clearCount}</strong></div>
+                </div>
+
+                {blockedCount > 0 && (
+                  <div className="outreach-message outreach-error" role="alert">
+                    <Ban size={17} aria-hidden="true" />
+                    Do not contact blocked records ({blockedCount}). They match your suppression list.
+                  </div>
+                )}
+
+                {uncheckedCount > 0 && (
+                  <div className="outreach-message outreach-warning" role="alert">
+                    <TriangleAlert size={17} aria-hidden="true" />
+                    Review before outreach: {uncheckedCount} record(s) have no company or email, so nothing
+                    was checked. They are still counted as clear.
+                  </div>
+                )}
+
+                <div className="outreach-table-wrapper">
+                  <table className="outreach-table">
+                    <thead>
+                      <tr>
+                        <th>Company</th><th>Email</th><th>Company check</th><th>Email check</th><th>Outreach status</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {screeningResults.map((item) => {
+                        const companyCheck = item.checks.find((check) => check.entity_type === 'company')
+                        const emailCheck = item.checks.find((check) => check.entity_type === 'email')
+
+                        return (
+                          <tr key={item.row} className={item.is_blocked ? 'is-blocked' : ''}>
+                            <td>{item.company}</td>
+                            <td>{item.email}</td>
+                            <td>{renderCheck(companyCheck)}</td>
+                            <td>{renderCheck(emailCheck)}</td>
+                            <td>
+                              <span className={item.is_blocked ? 'outreach-risk-badge blocked' : 'outreach-risk-badge clear'}>
+                                {item.is_blocked
+                                  ? <Ban size={12} aria-hidden="true" />
+                                  : <CircleCheck size={12} aria-hidden="true" />}
+                                {item.is_blocked ? 'BLOCKED' : 'CLEAR'}
+                              </span>
+                            </td>
+                          </tr>
+                        )
+                      })}
+                    </tbody>
+                  </table>
+                </div>
+              </div>
+            )}
+
+            <h3 className="outreach-subheading">Dataset contacts</h3>
             <div className="outreach-table-wrapper">
               <table className="outreach-table">
                 <thead>
@@ -421,21 +548,20 @@ function OutreachRiskDashboard() {
             </div>
 
             {records.length === 0 && (
-              <p className="outreach-message">
-                The shared dataset contains no records.
-              </p>
+              <p className="outreach-message">The shared dataset contains no records.</p>
             )}
+          </>
+        )}
+      </section>
 
-            <section className="outreach-suppression-manager">
-              <div className="outreach-suppression-heading">
-                <div>
-                  <h3>Manage suppression list</h3>
-                  <p>
-                    Restrict companies or contacts from future sales outreach.
-                  </p>
-                </div>
-                <span className="outreach-status">Administrator</span>
-              </div>
+      <section className="outreach-suppression-manager">
+        <div className="outreach-suppression-heading">
+          <div>
+            <h2>Add to suppression list</h2>
+            <p>Restrict companies or contacts from future sales outreach.</p>
+          </div>
+          <span className="outreach-status">Administrator</span>
+        </div>
 
               <form
                 className="outreach-suppression-form"
@@ -502,33 +628,37 @@ function OutreachRiskDashboard() {
                   disabled={addingSuppression}
                 >
                   {addingSuppression
+                    ? <LoaderCircle className="outreach-spin" size={16} aria-hidden="true" />
+                    : <Plus size={16} aria-hidden="true" />}
+                  {addingSuppression
                     ? 'Adding record...'
                     : 'Add to suppression list'}
                 </button>
               </form>
 
-              {suppressionMessage && (
-                <div className="outreach-message outreach-success">
-                  {suppressionMessage}
-                </div>
-              )}
+        {suppressionMessage && (
+          <div className="outreach-message outreach-success" role="status">
+            <CircleCheck size={17} aria-hidden="true" />
+            {suppressionMessage}
+          </div>
+        )}
 
-              {suppressionError && (
-                <div className="outreach-message outreach-error">
-                  {suppressionError}
-                </div>
-              )}
+        {suppressionError && (
+          <div className="outreach-message outreach-error" role="alert">
+            <CircleAlert size={17} aria-hidden="true" />
+            {suppressionError}
+          </div>
+        )}
+      </section>
 
-            <section className="outreach-records-manager">
-              <div className="outreach-records-heading">
-                <div>
-                  <h3>Suppression records</h3>
-                  <p>Review and manage your organization's restricted contacts and companies.</p>
-                </div>
-                <span className="outreach-record-count">
-                  {suppressionRecords.length} total records
-                </span>
-              </div>
+      <section className="outreach-records-manager">
+        <div className="outreach-records-heading">
+          <div>
+            <h2>Suppression records</h2>
+            <p>Review and manage your organization's restricted contacts and companies.</p>
+          </div>
+          <span className="outreach-record-count">{suppressionRecords.length} total records</span>
+        </div>
 
               <div className="outreach-record-filters">
                 <input
@@ -566,23 +696,33 @@ function OutreachRiskDashboard() {
                   onClick={loadSuppressionRecords}
                   disabled={recordsLoading}
                 >
+                  <RefreshCw size={15} aria-hidden="true" />
                   {recordsLoading ? 'Refreshing...' : 'Refresh'}
                 </button>
               </div>
 
-              {recordsError && (
-                <div className="outreach-message outreach-error">
-                  {recordsError}
-                </div>
-              )}
+        {recordsError && (
+          <div className="outreach-message outreach-error" role="alert">
+            <CircleAlert size={17} aria-hidden="true" />
+            {recordsError}
+          </div>
+        )}
 
-              {recordsLoading ? (
-                <p className="outreach-message">Loading suppression records...</p>
-              ) : filteredSuppressionRecords.length === 0 ? (
-                <p className="outreach-message">
-                  No suppression records match your search or filters.
-                </p>
-              ) : (
+        {recordsLoading ? (
+          <p className="outreach-message" role="status">
+            <LoaderCircle className="outreach-spin" size={17} aria-hidden="true" />
+            Loading suppression records...
+          </p>
+        ) : filteredSuppressionRecords.length === 0 ? (
+          <p className="outreach-message">
+            <Inbox size={17} aria-hidden="true" />
+            {!recordsAvailable
+              ? 'Suppression records are unavailable. Check the backend, then refresh.'
+              : suppressionRecords.length === 0
+                ? 'No suppression records yet.'
+                : 'No suppression records match your search or filters.'}
+          </p>
+        ) : (
                 <div className="outreach-records-table-wrap">
                   <table className="outreach-records-table">
                     <thead>
@@ -608,7 +748,7 @@ function OutreachRiskDashboard() {
                               ? new Date(
                                   `${record.created_at.replace(' ', 'T')}Z`
                                 ).toLocaleString()
-                              : '?'}
+                              : '—'}
                           </td>
                           <td>
                             <span
@@ -636,7 +776,7 @@ function OutreachRiskDashboard() {
                                   : 'Deactivate'}
                               </button>
                             ) : (
-                              <span>?</span>
+                              <span className="outreach-muted">—</span>
                             )}
                           </td>
                         </tr>
@@ -644,118 +784,6 @@ function OutreachRiskDashboard() {
                     </tbody>
                   </table>
                 </div>
-              )}
-            </section>
-
-            </section>
-
-            <div className="outreach-screening-actions">
-              <div>
-                <h3>Suppression screening</h3>
-                <p>
-                  Check every company and email against your organization's
-                  suppression list before outreach.
-                </p>
-              </div>
-
-              <button
-                type="button"
-                className="outreach-screen-button"
-                onClick={runBulkScreening}
-                disabled={screening || loading || records.length === 0}
-              >
-                {screening ? 'Screening records...' : 'Run bulk screening'}
-              </button>
-            </div>
-
-            {screeningError && (
-              <div className="outreach-message outreach-error">
-                {screeningError}
-              </div>
-            )}
-
-            {screeningResults.length > 0 && (
-              <div className="outreach-screening-results">
-                <h3>Screening results</h3>
-
-                <div className="outreach-result-summary">
-                  <div>
-                    <span>Records screened</span>
-                    <strong>{screeningResults.length}</strong>
-                  </div>
-                  <div>
-                    <span>Blocked records</span>
-                    <strong>
-                      {screeningResults.filter((item) => item.is_blocked).length}
-                    </strong>
-                  </div>
-                  <div>
-                    <span>Clear records</span>
-                    <strong>
-                      {screeningResults.filter((item) => !item.is_blocked).length}
-                    </strong>
-                  </div>
-                </div>
-
-                <div className="outreach-table-wrapper">
-                  <table className="outreach-table">
-                    <thead>
-                      <tr>
-                        <th>Company</th>
-                        <th>Email</th>
-                        <th>Company check</th>
-                        <th>Email check</th>
-                        <th>Outreach status</th>
-                      </tr>
-                    </thead>
-
-                    <tbody>
-                      {screeningResults.map((item) => {
-                        const companyCheck = item.checks.find(
-                          (check) => check.entity_type === 'company'
-                        )
-                        const emailCheck = item.checks.find(
-                          (check) => check.entity_type === 'email'
-                        )
-
-                        return (
-                          <tr key={item.row}>
-                            <td>{item.company}</td>
-                            <td>{item.email}</td>
-                            <td>
-                              {companyCheck
-                                ? companyCheck.is_suppressed
-                                  ? `Suppressed: ${companyCheck.reason || 'Restricted'}`
-                                  : 'Clear'
-                                : 'Not checked'}
-                            </td>
-                            <td>
-                              {emailCheck
-                                ? emailCheck.is_suppressed
-                                  ? `Suppressed: ${emailCheck.reason || 'Restricted'}`
-                                  : 'Clear'
-                                : 'Not checked'}
-                            </td>
-                            <td>
-                              <span
-                                className={
-                                  item.is_blocked
-                                    ? 'outreach-risk-badge blocked'
-                                    : 'outreach-risk-badge clear'
-                                }
-                              >
-                                {item.is_blocked ? 'BLOCKED' : 'CLEAR'}
-                              </span>
-                            </td>
-                          </tr>
-                        )
-                      })}
-                    </tbody>
-                  </table>
-                </div>
-              </div>
-            )}
-          </>
         )}
       </section>
     </main>

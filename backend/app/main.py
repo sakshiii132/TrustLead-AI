@@ -10,6 +10,7 @@ from app.routes.analysis import router as analysis_router
 from app.routes.privacy import router as privacy_router
 from app.routes.scoring import router as scoring_router
 from app.routes.website_intelligence import router as website_intelligence_router
+from app.routes.dashboard import router as dashboard_router
 
 
 # Initialize FastAPI application
@@ -57,3 +58,4 @@ app.include_router(scoring_router)
 app.include_router(evidence_router)
 app.include_router(suppression_router)
 app.include_router(website_intelligence_router)
+app.include_router(dashboard_router)

@@ -1,4 +1,8 @@
 import { useEffect, useState } from 'react'
+import {
+  AlertTriangle, CircleAlert, CircleCheck, CircleHelp, Database, Download,
+  ExternalLink, Eye, FileSpreadsheet, Layers, Plus, RefreshCw, ShieldCheck, Trash2,
+} from 'lucide-react'
 import './EvidenceDashboard.css'
 
 import { API_BASE } from '../config/api'
@@ -306,22 +310,58 @@ function EvidenceDashboard() {
   const insufficient = result.insufficient_evidence || []
   const requiresReview = result.requires_review || []
 
+  const datasetInfo = sharedDataset?.dataset
+  const statusIcons = {
+    conflict: AlertTriangle,
+    consistent: CircleCheck,
+    insufficient_evidence: CircleHelp,
+    requires_review: Eye,
+  }
+  const metrics = [
+    { label: 'Total claim groups', value: result.total_claim_groups ?? 0, note: 'Company and field combinations', icon: Layers, tone: 'cyan' },
+    { label: 'Consistent', value: result.consistent_count ?? 0, note: 'Agreement across sources', icon: CircleCheck, tone: 'ok' },
+    { label: 'Conflicts', value: result.conflict_count ?? 0, note: 'Different comparable values', icon: AlertTriangle, tone: 'bad' },
+    { label: 'Requires review', value: result.requires_review_count ?? 0, note: 'Ambiguous or unnormalized values', icon: Eye, tone: 'violet' },
+    { label: 'Insufficient evidence', value: insufficient.length, note: 'Claim groups needing more support', icon: CircleHelp, tone: 'warn' },
+  ]
+  const visibleEvidence = savedEvidence.filter((item) =>
+    !companyFilter.trim() ||
+    item.company?.toLowerCase().includes(companyFilter.trim().toLowerCase())
+  )
+
   return (
     <main className="evidence-dashboard">
       <header className="evidence-header">
         <div>
-          <p className="evidence-tag">INTELLIGENCE / EVIDENCE MANAGEMENT</p>
+          <p className="evidence-tag">INTELLIGENCE / EVIDENCE VERIFICATION</p>
           <h1>Evidence Intelligence</h1>
           <p className="evidence-description">
-            Compare company claims across independent sources, identify
-            conflicting information and maintain a traceable evidence record.
+            Verify business claims using traceable evidence and source reliability.
           </p>
+        </div>
+        <div className="evidence-header-actions">
+          <span className={`evidence-connection ${datasetInfo ? 'connected' : ''}`} role="status">
+            <Database size={15} aria-hidden="true" />
+            {datasetLoading ? 'Checking dataset...' : datasetInfo ? 'Shared dataset connected' : 'No shared dataset'}
+          </span>
+          <button
+            type="button"
+            className="evidence-button"
+            onClick={analyzeSharedDataset}
+            disabled={!datasetInfo || datasetLoading || datasetAnalyzing}
+          >
+            <ShieldCheck size={16} aria-hidden="true" />
+            {datasetAnalyzing ? 'Analyzing dataset...' : 'Analyze shared dataset'}
+          </button>
         </div>
       </header>
 
       {message && (
-        <div className={`evidence-alert ${message.type}`} role="status">
-          {message.text}
+        <div className={`evidence-alert ${message.type}`} role={message.type === 'error' ? 'alert' : 'status'}>
+          {message.type === 'error'
+            ? <CircleAlert size={18} aria-hidden="true" />
+            : <CircleCheck size={18} aria-hidden="true" />}
+          <span>{message.text}</span>
         </div>
       )}
 
@@ -340,36 +380,38 @@ function EvidenceDashboard() {
             onClick={loadSharedDataset}
             disabled={datasetLoading || datasetAnalyzing}
           >
+            <RefreshCw size={15} aria-hidden="true" />
             {datasetLoading ? 'Loading...' : 'Refresh dataset'}
           </button>
         </div>
 
         {datasetLoading ? (
           <div className="evidence-empty">Loading shared dataset...</div>
-        ) : sharedDataset?.dataset ? (
-          <div className="evidence-result-card">
-            <h3>{sharedDataset.dataset.filename}</h3>
-            <p>
-              {sharedDataset.dataset.total_records} records ?{' '}
-              {sharedDataset.dataset.total_columns} columns
-            </p>
-            <p className="evidence-panel-description">
-              Dataset ID: {sharedDataset.dataset.dataset_id}
-            </p>
-            <button
-              type="button"
-              className="evidence-button primary"
-              onClick={analyzeSharedDataset}
-              disabled={datasetAnalyzing}
-            >
-              {datasetAnalyzing ? 'Analyzing dataset...' : 'Analyze shared dataset'}
-            </button>
+        ) : datasetInfo ? (
+          <div className="evidence-dataset">
+            <FileSpreadsheet size={24} aria-hidden="true" />
+            <div>
+              <h3>{datasetInfo.filename}</h3>
+              <p>{datasetInfo.total_records} records · {datasetInfo.total_columns} columns</p>
+              <p>Dataset ID: {datasetInfo.dataset_id}</p>
+            </div>
           </div>
         ) : (
           <div className="evidence-empty">
             No shared dataset found. Upload a CSV or XLSX file in Lead Intelligence first.
           </div>
         )}
+      </section>
+
+      <section className="evidence-stats-grid" aria-label="Evidence overview metrics">
+        {metrics.map(({ label, value, note, icon: Icon, tone }) => (
+          <article className="evidence-stat-card" key={label}>
+            <i className={`evidence-stat-icon ${tone}`} aria-hidden="true"><Icon size={18} /></i>
+            <span>{label}</span>
+            <strong>{value}</strong>
+            <small>{note}</small>
+          </article>
+        ))}
       </section>
 
       <section className="evidence-panel">
@@ -390,6 +432,7 @@ function EvidenceDashboard() {
                     className="evidence-remove-button"
                     onClick={() => removeRecord(record.id)}
                   >
+                    <Trash2 size={14} aria-hidden="true" />
                     Remove record
                   </button>
                 )}
@@ -503,7 +546,8 @@ function EvidenceDashboard() {
               className="evidence-button secondary"
               onClick={addRecord}
             >
-              + Add another claim
+              <Plus size={15} aria-hidden="true" />
+              Add another claim
             </button>
 
             <button
@@ -511,7 +555,7 @@ function EvidenceDashboard() {
               className="evidence-button"
               disabled={loading}
             >
-              {loading ? 'Analyzing evidence...' : 'Analyze evidence →'}
+              {loading ? 'Analyzing evidence...' : 'Analyze evidence'}
             </button>
           </div>
         </form>
@@ -523,57 +567,32 @@ function EvidenceDashboard() {
         </p>
       </section>
 
-      <section className="evidence-stats-grid">
-        <article className="evidence-stat-card">
-          <span>Total claim groups</span>
-          <strong>{result.total_claim_groups ?? 0}</strong>
-          <small>Company and field combinations</small>
-        </article>
-        <article className="evidence-stat-card">
-          <span>Conflicts</span>
-          <strong>{result.conflict_count ?? 0}</strong>
-          <small>Different comparable values</small>
-        </article>
-        <article className="evidence-stat-card">
-          <span>Consistent</span>
-          <strong>{result.consistent_count ?? 0}</strong>
-          <small>Agreement across sources</small>
-        </article>
-        <article className="evidence-stat-card">
-          <span>Requires review</span>
-          <strong>{result.requires_review_count ?? 0}</strong>
-          <small>Ambiguous or unnormalized values</small>
-        </article>
-      </section>
-
       <section className="evidence-panel">
-        <div className="evidence-toolbar">
-          <div>
-            <h2>Evidence analysis results</h2>
-            <p className="evidence-panel-description">
-              Review each claim group, source assessment and evidence-strength score.
-            </p>
-          </div>
-        </div>
+        <h2>Verification workspace</h2>
+        <p className="evidence-panel-description">
+          Review each claim group, source assessment and evidence-strength score.
+        </p>
 
         {results.length === 0 ? (
           <div className="evidence-empty">
             No analysis results yet. Add company claims above and run evidence analysis.
           </div>
         ) : (
-          <div className="evidence-results-grid">
+          <div className="evidence-results-list" role="region" aria-label="Verification results" tabIndex={0}>
             {results.map((item, index) => {
               const key = `${item.company}::${item.field}`
               const strength = item.evidence_strength || {}
+              const StatusIcon = statusIcons[item.status] || CircleHelp
 
               return (
-                <article className="evidence-result-card" key={`${key}-${index}`}>
+                <article className={`evidence-result-card ${item.status}`} key={`${key}-${index}`}>
                   <div className="evidence-result-top">
                     <div>
                       <h3>{item.company}</h3>
                       <p>{item.field}</p>
                     </div>
                     <span className={`evidence-status ${item.status}`}>
+                      <StatusIcon size={13} aria-hidden="true" />
                       {item.status.replaceAll('_', ' ')}
                     </span>
                   </div>
@@ -587,30 +606,29 @@ function EvidenceDashboard() {
                     {(item.claims || []).map((claim, claimIndex) => (
                       <div className="evidence-claim" key={claimIndex}>
                         <strong>{claim.value}</strong>
-                        <span>
-                          Source: {claim.source} · Type: {claim.source_reliability?.level || 'unknown'}
-                        </span>
-                        <span>
-                          Reliability: {claim.source_reliability?.score ?? 'N/A'}/100 ·{' '}
-                          Freshness: {claim.freshness?.status || 'unknown'}
-                        </span>
-                        <span>
-                          Checked: {formatDate(claim.checked_at)} ·{' '}
-                          {claim.source_identity || 'Source identity unavailable'}
-                          {claim.is_duplicate_source ? ' · Repeated source' : ''}
-                        </span>
+                        <dl>
+                          <div><dt>Source</dt><dd>{claim.source}</dd></div>
+                          <div><dt>Reliability level</dt><dd>{claim.source_reliability?.level || 'unknown'}</dd></div>
+                          <div><dt>Reliability score</dt><dd>{claim.source_reliability?.score ?? 'N/A'}/100</dd></div>
+                          <div><dt>Freshness</dt><dd>{claim.freshness?.status || 'unknown'}</dd></div>
+                          <div><dt>Checked</dt><dd>{formatDate(claim.checked_at)}</dd></div>
+                          <div><dt>Source identity</dt><dd>{claim.source_identity || 'Source identity unavailable'}</dd></div>
+                        </dl>
+                        {claim.source_reliability?.score != null && (
+                          <div className="evidence-strength-track" aria-hidden="true">
+                            <div
+                              className="evidence-strength-fill"
+                              style={{ width: `${Math.max(0, Math.min(100, claim.source_reliability.score || 0))}%` }}
+                            />
+                          </div>
+                        )}
+                        {claim.is_duplicate_source && <span className="evidence-repeat">Repeated source</span>}
+                        {claim.source_reliability?.reason && <p>{claim.source_reliability.reason}</p>}
+                        {claim.freshness?.reason && <p>{claim.freshness.reason}</p>}
                         {claim.source_url && (
-                          <span>
-                            <a href={claim.source_url} target="_blank" rel="noreferrer">
-                              Open source
-                            </a>
-                          </span>
-                        )}
-                        {claim.source_reliability?.reason && (
-                          <span>{claim.source_reliability.reason}</span>
-                        )}
-                        {claim.freshness?.reason && (
-                          <span>{claim.freshness.reason}</span>
+                          <a href={claim.source_url} target="_blank" rel="noreferrer">
+                            Open source <ExternalLink size={13} aria-hidden="true" />
+                          </a>
                         )}
                       </div>
                     ))}
@@ -618,9 +636,7 @@ function EvidenceDashboard() {
 
                   <div className="evidence-strength">
                     <div className="evidence-strength-label">
-                      <span>
-                        Evidence strength: {strength.label || 'unavailable'}
-                      </span>
+                      <span>Evidence strength: {strength.label || 'unavailable'}</span>
                       <strong>{strength.score ?? 0}/100</strong>
                     </div>
                     <div className="evidence-strength-track">
@@ -635,6 +651,7 @@ function EvidenceDashboard() {
                   {item.status === 'conflict' && (
                     <div className="evidence-resolution-form">
                       <h3>Resolve this conflict</h3>
+                      <p>Compare the evidence above, then record the value you accept.</p>
                       <div className="evidence-field">
                         <label htmlFor={`selected-${index}`}>Select the accepted value</label>
                         <select
@@ -655,7 +672,7 @@ function EvidenceDashboard() {
                         </select>
                       </div>
 
-                      <div className="evidence-field" style={{ marginTop: 12 }}>
+                      <div className="evidence-field">
                         <label htmlFor={`reason-${index}`}>Resolution reason (optional)</label>
                         <textarea
                           id={`reason-${index}`}
@@ -671,7 +688,7 @@ function EvidenceDashboard() {
                         />
                       </div>
 
-                      <div className="evidence-field" style={{ marginTop: 12 }}>
+                      <div className="evidence-field">
                         <label htmlFor={`reviewer-${index}`}>Reviewer</label>
                         <input
                           id={`reviewer-${index}`}
@@ -684,7 +701,6 @@ function EvidenceDashboard() {
                       <button
                         type="button"
                         className="evidence-button"
-                        style={{ marginTop: 14 }}
                         disabled={resolvingKey === key}
                         onClick={() => resolveConflict(item)}
                       >
@@ -706,11 +722,11 @@ function EvidenceDashboard() {
         </p>
         <div className="evidence-results-grid">
           {[
-            { title: 'Consistent claims', items: consistent },
-            { title: 'Insufficient evidence', items: insufficient },
-            { title: 'Requires review', items: requiresReview },
+            { title: 'Consistent claims', items: consistent, tone: 'consistent' },
+            { title: 'Insufficient evidence', items: insufficient, tone: 'insufficient_evidence' },
+            { title: 'Requires review', items: requiresReview, tone: 'requires_review' },
           ].map((group) => (
-            <div className="evidence-result-card" key={group.title}>
+            <div className={`evidence-group ${group.tone}`} key={group.title}>
               <h3>{group.title}</h3>
               <p>{group.items.length} claim group(s)</p>
               {group.items.length === 0 ? (
@@ -719,9 +735,7 @@ function EvidenceDashboard() {
                 group.items.map((item, index) => (
                   <div className="evidence-claim" key={`${item.company}-${item.field}-${index}`}>
                     <strong>{item.company} — {item.field}</strong>
-                    <span>
-                      {(item.claims || []).map((claim) => claim.value).join(' · ')}
-                    </span>
+                    <span>{(item.claims || []).map((claim) => claim.value).join(' · ')}</span>
                   </div>
                 ))
               )}
@@ -734,24 +748,16 @@ function EvidenceDashboard() {
         <div className="evidence-toolbar">
           <div>
             <h2>Saved evidence records</h2>
-            <p className="evidence-panel-description">
-              Evidence stored in the backend database.
-            </p>
+            <p className="evidence-panel-description">Evidence stored in the backend database.</p>
           </div>
           <div className="evidence-export-actions">
-            <button
-              type="button"
-              className="evidence-button secondary"
-              onClick={() => exportReport('json')}
-            >
-              Export JSON ↓
+            <button type="button" className="evidence-button secondary" onClick={() => exportReport('json')}>
+              <Download size={15} aria-hidden="true" />
+              Export JSON
             </button>
-            <button
-              type="button"
-              className="evidence-button secondary"
-              onClick={() => exportReport('csv')}
-            >
-              Export CSV ↓
+            <button type="button" className="evidence-button secondary" onClick={() => exportReport('csv')}>
+              <Download size={15} aria-hidden="true" />
+              Export CSV
             </button>
           </div>
         </div>
@@ -769,6 +775,7 @@ function EvidenceDashboard() {
             onClick={loadSavedData}
             disabled={historyLoading}
           >
+            <RefreshCw size={15} aria-hidden="true" />
             {historyLoading ? 'Refreshing...' : 'Refresh saved data'}
           </button>
         </div>
@@ -777,35 +784,27 @@ function EvidenceDashboard() {
           <div className="evidence-empty">
             No saved evidence records found. Submit claims above to create your evidence history.
           </div>
+        ) : visibleEvidence.length === 0 ? (
+          <div className="evidence-empty">No saved records match this company filter.</div>
         ) : (
           <div className="evidence-table-wrap">
             <table className="evidence-table">
               <thead>
                 <tr>
-                  <th>Company</th>
-                  <th>Field</th>
-                  <th>Value</th>
-                  <th>Source</th>
-                  <th>Checked</th>
-                  <th>Recorded</th>
+                  <th>Company</th><th>Field</th><th>Value</th><th>Source</th><th>Checked</th><th>Recorded</th>
                 </tr>
               </thead>
               <tbody>
-                {savedEvidence
-                  .filter((item) =>
-                    !companyFilter.trim() ||
-                    item.company?.toLowerCase().includes(companyFilter.trim().toLowerCase())
-                  )
-                  .map((item, index) => (
-                    <tr key={item.id || index}>
-                      <td>{item.company}</td>
-                      <td>{item.field}</td>
-                      <td>{item.value}</td>
-                      <td>{item.source}</td>
-                      <td>{formatDate(item.checked_at)}</td>
-                      <td>{formatDate(item.recorded_at)}</td>
-                    </tr>
-                  ))}
+                {visibleEvidence.map((item, index) => (
+                  <tr key={item.id || index}>
+                    <td>{item.company}</td>
+                    <td>{item.field}</td>
+                    <td>{item.value}</td>
+                    <td>{item.source}</td>
+                    <td>{formatDate(item.checked_at)}</td>
+                    <td>{formatDate(item.recorded_at)}</td>
+                  </tr>
+                ))}
               </tbody>
             </table>
           </div>
