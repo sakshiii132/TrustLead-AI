@@ -1,7 +1,7 @@
 import LeadProgress from '../components/LeadProgress'
 import { useMemo, useRef, useState } from 'react'
 import {
-  ArrowRight, Check, CircleAlert, CircleCheck, Columns3, Database, Eye,
+  ArrowRight, Check, CircleAlert, CircleCheck, Columns3, Database, Download, Eye,
   FileSpreadsheet, FileType, FolderOpen, Gauge, ShieldCheck, SearchCheck,
   Target, Upload, X,
 } from 'lucide-react'
@@ -28,6 +28,7 @@ function LeadIntelligenceDashboard() {
   const [privacy, setPrivacy] = useState(null)
   const [activeTab, setActiveTab] = useState('preview')
   const [search, setSearch] = useState('')
+  const [priorityFilter, setPriorityFilter] = useState('all')
   const [loading, setLoading] = useState('')
   const [error, setError] = useState('')
   const [success, setSuccess] = useState('')
@@ -44,13 +45,80 @@ function LeadIntelligenceDashboard() {
     const leads = scoring?.report?.leads || []
     const query = search.trim().toLowerCase()
 
-    if (!query) return leads
+    return [...leads]
+      .filter((lead) => {
+        const matchesSearch =
+          !query ||
+          String(lead.company || '').toLowerCase().includes(query) ||
+          String(lead.category || '').toLowerCase().includes(query)
 
-    return leads.filter((lead) =>
-      String(lead.company || '').toLowerCase().includes(query) ||
-      String(lead.category || '').toLowerCase().includes(query)
+        const matchesPriority =
+          priorityFilter === 'all' ||
+          String(lead.category || '').toLowerCase() === priorityFilter
+
+        return matchesSearch && matchesPriority
+      })
+      .sort((a, b) => Number(b.score || 0) - Number(a.score || 0))
+  }, [scoring, search, priorityFilter])
+
+  const exportScoredLeads = () => {
+    const leads = filteredLeads
+
+    if (!leads.length) {
+      setError('There are no scored leads to export.')
+      return
+    }
+
+    const breakdownKeys = [
+      ...new Set(leads.flatMap((lead) =>
+        Object.keys(lead.score_breakdown || {})
+      )),
+    ]
+
+    const headers = ['company', 'score', 'category', ...breakdownKeys]
+
+    const escapeCsvCell = (value) => {
+      let text = String(value ?? '')
+
+      // Prevent spreadsheet formula injection.
+      if (/^[\s]*[=+\-@]/.test(text)) {
+        text = "'" + text
+      }
+
+      return '"' + text.replace(/"/g, '""') + '"'
+    }
+
+    const csvRows = [
+      headers.map(escapeCsvCell).join(','),
+      ...leads.map((lead) => {
+        const breakdown = lead.score_breakdown || {}
+
+        return headers.map((header) => {
+          if (header === 'company') return escapeCsvCell(lead.company)
+          if (header === 'score') return escapeCsvCell(lead.score)
+          if (header === 'category') return escapeCsvCell(lead.category)
+          return escapeCsvCell(breakdown[header])
+        }).join(',')
+      }),
+    ]
+
+    const blob = new Blob(
+      ['\uFEFF' + csvRows.join('\r\n')],
+      { type: 'text/csv;charset=utf-8;' }
     )
-  }, [scoring, search])
+
+    const url = URL.createObjectURL(blob)
+    const link = document.createElement('a')
+    link.href = url
+    link.download = 'trustlead-scored-leads.csv'
+    document.body.appendChild(link)
+    link.click()
+    link.remove()
+    URL.revokeObjectURL(url)
+
+    setSuccess(`${leads.length} scored leads exported successfully.`)
+    setError('')
+  }
 
   const chooseFile = (selectedFile) => {
     if (!selectedFile) return
@@ -514,47 +582,125 @@ function LeadIntelligenceDashboard() {
                         <h3>Scored leads</h3>
                         <p>Scores are calculated using the backend's existing rule-based model.</p>
                       </div>
-                      <input
-                        className="lead-search"
-                        value={search}
-                        onChange={(event) => setSearch(event.target.value)}
-                        placeholder="Search company or priority..."
-                        aria-label="Search company or priority"
-                      />
+                      <div className="lead-results-controls">
+                        <input
+                          className="lead-search"
+                          value={search}
+                          onChange={(event) => setSearch(event.target.value)}
+                          placeholder="Search company or priority..."
+                          aria-label="Search company or priority"
+                        />
+                        <select
+                          className="lead-filter"
+                          value={priorityFilter}
+                          onChange={(event) => setPriorityFilter(event.target.value)}
+                          aria-label="Filter leads by priority"
+                        >
+                          <option value="all">All priorities</option>
+                          <option value="high">High priority</option>
+                          <option value="medium">Medium priority</option>
+                          <option value="low">Low priority</option>
+                        </select>
+                        <button
+                          type="button"
+                          className="lead-secondary-button"
+                          onClick={exportScoredLeads}
+                          disabled={!filteredLeads.length}
+                        >
+                          <Download size={16} aria-hidden="true" />
+                          Export CSV
+                        </button>
+                      </div>
                     </div>
-                    <div className="lead-table-scroll">
-                      <table className="lead-data-table">
-                        <thead>
-                          <tr>
-                            <th>Company</th>
-                            <th>Score</th>
-                            <th>Priority</th>
-                            <th>Score breakdown</th>
-                          </tr>
-                        </thead>
-                        <tbody>
-                          {filteredLeads.map((lead, index) => (
-                            <tr key={`${lead.company}-${index}`}>
-                              <td>{lead.company}</td>
-                              <td><strong>{lead.score}/100</strong></td>
-                              <td>
-                                <span className={`lead-priority-badge ${String(lead.category).toLowerCase()}`}>
-                                  {lead.category}
-                                </span>
-                              </td>
-                              <td>
-                                {Object.entries(lead.score_breakdown || {})
-                                  .map(([key, value]) => `${key.replaceAll('_', ' ')}: ${value}`)
-                                  .join(' · ')}
-                              </td>
+                    <div className="lead-results-count" aria-live="polite">
+                      Showing {filteredLeads.length} of {(scoring?.report?.leads || []).length} scored leads
+                    </div>
+                    {filteredLeads.length > 0 ? (
+                      <div className="lead-table-scroll">
+                        <table className="lead-data-table">
+                          <thead>
+                            <tr>
+                              <th>Company</th>
+                              <th>Score</th>
+                              <th>Priority</th>
+                              <th>Score breakdown</th>
                             </tr>
-                          ))}
-                          {filteredLeads.length === 0 && (
-                            <tr><td colSpan="4">No matching leads found.</td></tr>
-                          )}
-                        </tbody>
-                      </table>
-                    </div>
+                          </thead>
+                          <tbody>
+                            {filteredLeads.map((lead, index) => {
+                              const score = Math.max(0, Math.min(100, Number(lead.score) || 0))
+                              const factors = Object.entries(lead.score_breakdown || {})
+
+                              return (
+                                <tr key={`${lead.company}-${index}`}>
+                                  <td><strong>{lead.company || 'Unnamed company'}</strong></td>
+                                  <td>
+                                    <div className="lead-score-display">
+                                      <strong>{score}/100</strong>
+                                      <div
+                                        className="lead-score-track"
+                                        role="progressbar"
+                                        aria-label={`${lead.company || 'Lead'} score`}
+                                        aria-valuemin="0"
+                                        aria-valuemax="100"
+                                        aria-valuenow={score}
+                                      >
+                                        <span style={{ width: `${score}%` }} />
+                                      </div>
+                                    </div>
+                                  </td>
+                                  <td>
+                                    <span className={`lead-priority-badge ${String(lead.category || '').toLowerCase()}`}>
+                                      {lead.category || 'Uncategorized'}
+                                    </span>
+                                  </td>
+                                  <td>
+                                    {factors.length ? (
+                                      <ul className="lead-score-factors">
+                                        {factors.map(([key, value]) => (
+                                          <li key={key}>
+                                            <span>{key.replaceAll('_', ' ')}</span>
+                                            <strong>{String(value)}</strong>
+                                          </li>
+                                        ))}
+                                      </ul>
+                                    ) : (
+                                      <span className="lead-empty-cell">No breakdown provided</span>
+                                    )}
+                                  </td>
+                                </tr>
+                              )
+                            })}
+                          </tbody>
+                        </table>
+                      </div>
+                    ) : (
+                      <div className="lead-filter-empty" role="status">
+                        <SearchCheck size={24} aria-hidden="true" />
+                        <strong>
+                          {(scoring?.report?.leads || []).length === 0
+                            ? 'No scored leads returned'
+                            : 'No matching leads found'}
+                        </strong>
+                        <p>
+                          {(scoring?.report?.leads || []).length === 0
+                            ? 'The scoring analysis returned no lead records.'
+                            : 'Try changing your search or selecting a different priority filter.'}
+                        </p>
+                        {(search || priorityFilter !== 'all') && (
+                          <button
+                            type="button"
+                            className="lead-secondary-button"
+                            onClick={() => {
+                              setSearch('')
+                              setPriorityFilter('all')
+                            }}
+                          >
+                            Clear filters
+                          </button>
+                        )}
+                      </div>
+                    )}
                   </div>
                 </div>
               ) : <EmptyAnalysis message="Run lead scoring to see priority categories and individual lead scores." />
