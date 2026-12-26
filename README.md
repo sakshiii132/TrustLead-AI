@@ -16,7 +16,8 @@
 ![Python](https://img.shields.io/badge/Python-3.14-3776AB?logo=python&logoColor=white)
 ![FastAPI](https://img.shields.io/badge/FastAPI-REST%20API-009688?logo=fastapi&logoColor=white)
 ![React](https://img.shields.io/badge/React-19-61DAFB?logo=react&logoColor=black)
-![SQLite](https://img.shields.io/badge/SQLite-storage-003B57?logo=sqlite&logoColor=white)
+![PostgreSQL](https://img.shields.io/badge/PostgreSQL-supported-4169E1?logo=postgresql&logoColor=white)
+![SQLite](https://img.shields.io/badge/SQLite-local-003B57?logo=sqlite&logoColor=white)
 
 **[Open the live app](https://trust-lead-ai.vercel.app/)**
 
@@ -26,13 +27,40 @@
 
 Built for the Caprae Capital / SaaSquatch Leads development challenge, with engineering continued after the initial challenge build.
 
+## Screenshots
+
+**Overview:** workspace status and capabilities.
+
+![Overview screen](docs/screenshots/overview.png)
+
+**Lead Intelligence:** a 100-record test file uploaded and ready for scoring.
+
+![Lead Intelligence screen](docs/screenshots/lead-intelligence.png)
+
+**Evidence conflicts:** 248 claim groups, including 52 conflicts and 21 needing review.
+
+![Evidence conflicts screen](docs/screenshots/evidence-intelligence.png)
+
+**Outreach screening:** suppression records and contacts ready for bulk screening.
+
+![Outreach screening screen](docs/screenshots/outreach-risk.png)
+
+<details>
+<summary><b>Website Intelligence</b></summary>
+
+<br>
+
+A scan of ibm.com covering 8 pages, with results marked unverified.
+
+![Website Intelligence screen](docs/screenshots/website-intelligence.png)
+
+</details>
+
 ## Contents
 
 - [Product overview](#product-overview)
-- [Screenshots](#screenshots)
 - [Core features](#core-features)
 - [Why B2B companies need this](#why-b2b-companies-need-this)
-- [From lead data to revenue intelligence](#from-lead-data-to-revenue-intelligence)
 - [What makes it different](#what-makes-it-different)
 - [Who it is for](#who-it-is-for)
 - [Architecture](#architecture)
@@ -59,42 +87,6 @@ Built for the Caprae Capital / SaaSquatch Leads development challenge, with engi
 | **Difference** | Scores and evidence assessments are rule-based and show their reasoning |
 | **Status** | Working single-workspace application. It has no authentication or tenant isolation, so it is **not yet ready for multi-user production use** |
 
-### About this branch
-
-This README describes the `main` branch. The repository also has a `migration/neon-postgres` branch with further backend work that is **not part of `main`**, including PostgreSQL support through `DATABASE_URL`, website scan history, access-restriction detection and CORS access for a hosted frontend. A `deploy/frontend-lead-upgrade` branch holds Lead Intelligence interface changes.
-
-## Screenshots
-
-### Overview
-
-Workspace status and the four capability areas.
-
-![Overview screen](docs/screenshots/overview.png)
-
-### Lead Intelligence
-
-A 100-record, 16-column test file uploaded and ready for analysis.
-
-![Lead Intelligence screen](docs/screenshots/lead-intelligence.png)
-
-### Evidence Intelligence
-
-The same test file analyzed: 248 claim groups, including 52 conflicts and 21 that need review.
-
-![Evidence Intelligence screen](docs/screenshots/evidence-intelligence.png)
-
-### Outreach Risk
-
-Suppression records and dataset contacts ready for bulk screening.
-
-![Outreach Risk screen](docs/screenshots/outreach-risk.png)
-
-### Website Intelligence
-
-A scan of ibm.com: 8 pages, with results marked unverified.
-
-![Website Intelligence screen](docs/screenshots/website-intelligence.png)
-
 ## Core features
 
 ### <img src="https://api.iconify.design/lucide/database.svg?color=%232563EB" width="20" height="20" alt=""> Lead Intelligence and Data Quality Engine
@@ -105,14 +97,6 @@ A scan of ibm.com: 8 pages, with results marked unverified.
 - Previews the first 10 rows
 - Reports missing values by column, completeness percentage, repeated company names and invalid email formats
 - Searches scored leads by company name or priority
-
-| Question | Answer |
-|---|---|
-| Why it exists | Poor input data weakens every later sales step |
-| Problem solved | Finding gaps and duplicates by hand |
-| Who benefits | Sales development, RevOps, lead generation agencies |
-| Revenue path | Less cleaning time leaves more time for qualified prospects |
-| KPIs to track | Hours spent cleaning per list, completeness rate, duplicate rate, bounce rate |
 
 **Current limits:** duplicates are reported, not removed, and matching is exact on the company name (ignoring case and surrounding spaces). Email checks test format only, not deliverability.
 
@@ -130,14 +114,6 @@ A scan of ibm.com: 8 pages, with results marked unverified.
 
 **High** is 80 or above, **Medium** is 50 to 79, **Low** is below 50.
 
-| Question | Answer |
-|---|---|
-| Why it exists | Leads do not have equal commercial value |
-| Problem solved | Time spread evenly across strong and weak fits |
-| Who benefits | Account executives, business development, acquisition researchers |
-| Revenue path | Effort goes first to companies closer to the target customer profile |
-| KPIs to track | Qualified lead rate, lead-to-opportunity conversion, cost per qualified lead, opportunities per representative |
-
 **Current limits:** the target profile is set in code (`lead_scoring.py`), not in the interface. Text matching is exact, so `Bengaluru` does not match `bangalore`. Revenue must be a plain number and is treated as a single currency. Results keep the file's row order. A score indicates fit and does not predict or guarantee conversion.
 
 ### <img src="https://api.iconify.design/lucide/globe.svg?color=%232563EB" width="20" height="20" alt=""> Website Intelligence and Safe Site Verification
@@ -147,20 +123,15 @@ A scan of ibm.com: 8 pages, with results marked unverified.
 - Scans a public company website: the entry page and up to 7 more relevant pages on the same site
 - Extracts a company name candidate, page title, meta description, headings, emails, phone numbers, social profiles and a text excerpt
 - Records which pages each email address came from
+- Picks up company name, employee count and revenue candidates from structured page data, with source and confidence
+- Detects HTTP 403, HTTP 429, CAPTCHA and access-denied responses and does not try to bypass them
+- Saves successful and restricted scans to a history, available through the API
 - Validates every URL and redirect, and blocks private and local network addresses
 - Reports pages that failed or were skipped, with the reason
 
-**What needs a person:** confirming that the site belongs to the company and that the extracted details are correct. All results are labelled **unverified**, and none are saved or added to evidence automatically. "Verification" in the code means checking that a URL is safe to fetch, not confirming company identity.
+**What needs a person:** confirming that the site belongs to the company and that the extracted details are correct. All results are labelled **unverified** and are not added to evidence automatically. "Verification" in the code means checking that a URL is safe to fetch, not confirming company identity.
 
-| Question | Answer |
-|---|---|
-| Why it exists | Lead databases can be outdated or incomplete |
-| Problem solved | Opening many pages by hand to research one company |
-| Who benefits | Sales researchers, investment analysts, M&A sourcing teams |
-| Revenue path | Faster research supports better informed qualification and outreach |
-| KPIs to track | Research minutes per account, accounts researched per day, share of records corrected |
-
-**Current limits:** no JavaScript rendering, so script-built sites may return little. Scans run while the request waits. `robots.txt` is applied to internal pages; the entry URL you submit is fetched before it is read.
+**Current limits:** no JavaScript rendering, so script-built sites may return little. Scans run while the request waits. `robots.txt` is applied to internal pages; the entry URL you submit is fetched before it is read. CAPTCHA detection matches page text, so a page that merely embeds a CAPTCHA widget may be reported as restricted. A `robots.txt` answered with 403 or 429 is currently treated as having no rules.
 
 ### <img src="https://api.iconify.design/lucide/search-check.svg?color=%232563EB" width="20" height="20" alt=""> Lead Truth Engine: Evidence Intelligence
 
@@ -176,14 +147,6 @@ A scan of ibm.com: 8 pages, with results marked unverified.
 - Saves human conflict resolutions with reviewer, reason and time
 - Exports JSON and CSV
 
-| Question | Answer |
-|---|---|
-| Why it exists | A record is only as useful as the information behind it |
-| Problem solved | Sources that disagree about headcount or revenue, with no record of which was accepted |
-| Who benefits | RevOps, analysts, search funds, private equity research teams |
-| Revenue path | Fewer pursuits based on stale or contradictory data |
-| KPIs to track | Unresolved conflicts, share of stale evidence, disqualifications caused by wrong data |
-
 **Current limits:** the scores are heuristics, not the probability that a claim is true. A live analysis compares the claims in that submission; export reports analyze all saved evidence. A saved resolution is kept as an audit record and does not change the group's status or score. Reviewer names are typed text, not authenticated identities.
 
 ### <img src="https://api.iconify.design/lucide/shield-check.svg?color=%232563EB" width="20" height="20" alt=""> Outreach Intelligence Guard: Privacy and Suppression
@@ -195,14 +158,6 @@ A scan of ibm.com: 8 pages, with results marked unverified.
 - Screens a whole dataset's companies and emails as **blocked** or **clear**
 - Deactivates suppression records without deleting them
 - Through the API, records outreach, refuses it for suppressed identifiers (HTTP 409) and returns previous outreach
-
-| Question | Answer |
-|---|---|
-| Why it exists | Generating a lead is only part of selling; teams must also respect opt-outs and restrictions |
-| Problem solved | Contacting people or companies who should not be contacted |
-| Who benefits | Sales teams, agencies, operations and privacy owners |
-| Revenue path | Protects sender reputation and customer trust, and reduces wasted touches |
-| KPIs to track | Suppressed contacts caught before sending, complaint rate, opt-out violations |
 
 **Current limits**
 
@@ -220,48 +175,20 @@ These are operational controls. They do not provide or certify legal compliance.
 - **Shared dataset:** upload once in Lead Intelligence, then analyze it in Evidence Intelligence and screen it in Outreach Risk
 - **Export:** evidence reports as JSON and CSV, with spreadsheet formula injection protection in the CSV
 
-| Question | Answer |
-|---|---|
-| Why it exists | Teams already work in spreadsheets |
-| Problem solved | Re-entering or re-uploading the same list |
-| Who benefits | Anyone moving data between tools |
-| Revenue path | Lower handling cost per list |
-| KPIs to track | Time from file received to first qualified shortlist |
-
 **Current limits:** lead scores, quality reports and website scans cannot yet be exported from the application.
 
 ## Why B2B companies need this
 
-B2B selling involves fewer, larger and slower decisions than impulse buying, so effort spent on the wrong account is costly. Any B2B team that works from lead lists faces some of these questions:
+B2B sales involve fewer, larger and slower decisions, so effort spent on the wrong account is costly. Each capability targets a problem that teams working from lead lists face.
 
-| Question before acting on a lead | Cost of getting it wrong | How TRUSTLEAD AI helps |
-|---|---|---|
-| Is the record complete and unique? | Bounced emails and repeated contact | Data quality report |
-| Is this company a good fit? | Selling time spent on weak prospects | Explainable scoring |
-| Are the facts current and consistent? | Pitches built on wrong headcount or revenue | Evidence freshness and conflict detection |
-| What does the company say about itself? | Generic, poorly informed outreach | Website Intelligence |
-| Are we allowed to contact them? | Complaints and damaged trust | Suppression screening |
-
-**Why it matters as a company grows:** more lists and more people mean more chances to repeat a mistake. A shared quality, evidence and suppression step gives the team one consistent check before outreach. Its value depends on the team's data and process, so measure it with the KPIs below.
-
-## From lead data to revenue intelligence
-
-| Business challenge | TRUSTLEAD AI capability | Potential business impact |
-|---|---|---|
-| Poor-quality leads | Data Quality Engine | Less manual cleaning |
-| Low-fit prospects | Revenue Opportunity Prioritizer | Better sales focus |
-| Unchecked company details | Website Intelligence | Better prospect research |
-| Conflicting company information | Evidence Intelligence | Better supported decisions |
-| Risky outreach records | Outreach Intelligence Guard | Stronger outreach controls |
-| Fragmented lead workflows | Unified workspace | Less switching and rework |
-
-### How value could be created
-
-- **Qualified lead throughput:** cleaning and scoring shorten the path from list to shortlist
-- **Sales capacity:** research time can move to conversations
-- **Acquisition efficiency:** less spend goes to unsuitable or unreachable records
-- **Conversion and retention:** better supported information can improve targeting and customer trust
-- **Operating cost:** fewer manual checks and repeated imports
+| Capability | Problem solved | Who benefits | How it can support revenue | KPIs to track |
+|---|---|---|---|---|
+| Data quality | Gaps and duplicates found by hand | Sales development, RevOps | More time for qualified prospects | Cleaning hours, duplicate rate, bounce rate |
+| Opportunity scoring | Effort spread evenly across strong and weak fits | Account executives, business development | Focus on closer fits | Qualified lead rate, lead-to-opportunity conversion |
+| Website Intelligence | Manual company research | Researchers, M&A sourcing teams | Better informed qualification | Research minutes per account |
+| Evidence intelligence | Sources that disagree | Analysts, search funds, private equity | Fewer pursuits built on wrong data | Unresolved conflicts, stale evidence share |
+| Suppression screening | Contacting people who should not be contacted | Sales teams, agencies, privacy owners | Protects trust and sender reputation | Blocked contacts, complaint rate |
+| Import and export | Re-entering the same list | Anyone moving data between tools | Lower handling cost | Time to first shortlist |
 
 These are mechanisms to test. **No revenue or conversion improvement has been measured for this product.**
 
@@ -321,7 +248,7 @@ flowchart TD
     API --> R2[Quality, scoring and privacy routes]
     API --> R3[Evidence routes]
     API --> R4[Suppression routes]
-    API --> R5[Website Intelligence route]
+    API --> R5[Website Intelligence routes]
     API --> R6[Dashboard route]
 
     R2 --> S2[Data quality, lead scoring and privacy services]
@@ -330,8 +257,9 @@ flowchart TD
     R5 --> S5[URL validation, pinned HTTP and extraction services]
     R6 --> S2
 
-    R1 --> DB[(SQLite)]
+    R1 --> DB[(PostgreSQL or SQLite)]
     R3 --> DB
+    R5 --> DB
     R6 --> DB
     S3 --> DB
     S4 --> DB
@@ -347,10 +275,6 @@ flowchart TD
 
 ## Technology stack
 
-<p align="center">
-  <img src="https://readme-typing-svg.demolab.com?font=Fira+Code&weight=600&size=20&duration=2200&pause=800&color=7C3AED&center=true&vCenter=true&multiline=true&repeat=true&width=760&height=170&lines=Frontend%3A%20React%2019%20%C2%B7%20Vite%208%20%C2%B7%20JavaScript%20%C2%B7%20CSS;Backend%3A%20Python%20%C2%B7%20FastAPI%20%C2%B7%20Pydantic%20%C2%B7%20Pandas;Data%20and%20web%3A%20SQLite%20%C2%B7%20openpyxl%20%C2%B7%20BeautifulSoup4;Quality%3A%20Pytest%20%C2%B7%20ESLint%20%C2%B7%20GitHub%20Actions" alt="Frontend: React 19 · Vite 8 · JavaScript · CSS. Backend: Python · FastAPI · Pydantic · Pandas. Data and web: SQLite · openpyxl · BeautifulSoup4. Quality: Pytest · ESLint · GitHub Actions" width="100%">
-</p>
-
 | Technology | Layer | Purpose | Why it suits this project |
 |---|---|---|---|
 | Python | Backend | Application and analysis logic | Strong data-processing ecosystem |
@@ -360,7 +284,8 @@ flowchart TD
 | Pandas | Data | Reads and analyzes tables | Concise column-level analysis |
 | openpyxl | Data | Reads XLSX files | Excel support through Pandas |
 | python-multipart | API | Receives file uploads | Required by FastAPI for uploads |
-| SQLite | Storage | Datasets, evidence and suppression | No separate database server |
+| PostgreSQL with Psycopg 3 | Storage | Used when `DATABASE_URL` is set, for example on Neon | Data persists outside the web host |
+| SQLite | Storage | Default for local work | No separate database server |
 | `http.client`, `ssl`, `certifi` | Website fetching | IP-pinned HTTP and HTTPS | Control over which address is connected to |
 | BeautifulSoup4 | Website parsing | Extracts page content | Tolerates imperfect HTML |
 | React 19 | Frontend | Dashboards | Reusable stateful components |
@@ -376,7 +301,10 @@ Exact versions are in [`backend/requirements.txt`](backend/requirements.txt) and
 
 ## Database design
 
-The database is created automatically at `backend/app/database/trustlead.db` when the application starts. It is excluded from Git.
+Seven tables. The application uses **PostgreSQL** when `DATABASE_URL` is set and otherwise creates a local **SQLite** file at `backend/app/database/trustlead.db`, which Git ignores. Tables are created at startup.
+
+<details>
+<summary><b>Show the database diagram</b></summary>
 
 ```mermaid
 erDiagram
@@ -431,6 +359,13 @@ erDiagram
         INTEGER active
         TEXT created_at
     }
+    website_scan_history {
+        TEXT id PK
+        TEXT requested_url
+        TEXT status
+        TEXT result_json
+        TEXT scanned_at
+    }
     outreach_history {
         INTEGER id PK
         TEXT organization_id
@@ -444,6 +379,8 @@ erDiagram
     }
 ```
 
+</details>
+
 - Each uploaded row is stored as JSON and linked to its dataset by `dataset_id`.
 - Re-analyzing a dataset updates its existing evidence claims instead of duplicating them.
 - Claims submitted by hand are appended each time.
@@ -451,9 +388,7 @@ erDiagram
 - `evidence_history.dataset_id` is a logical link, not an enforced foreign key.
 - `organization_id` is a client-supplied label. **It is not tenant isolation.**
 
-**Why SQLite:** it needs no setup, which suits a short challenge time box and a single-user workspace. It persists only as long as the disk holding the file, and it is not a multi-tenant database for concurrent SaaS traffic.
-
-**PostgreSQL path (planned for `main`):** merge and review the work on `migration/neon-postgres`, then add versioned schema migrations, authenticated tenant IDs on every table, access policies, connection pooling and backups.
+**Why both:** SQLite needs no setup, which suited a short challenge time box and local work. PostgreSQL keeps data when a host restarts or redeploys. Neither choice alone provides multi-tenant isolation; that needs authenticated tenant IDs, access policies and versioned migrations.
 
 ## Security, performance and reliability
 
@@ -466,7 +401,7 @@ erDiagram
 | Redirects | At most 3, each revalidated; internal-page redirects cannot leave the original site |
 | Timeouts | 5 seconds to connect, 10 seconds per socket read |
 | Response limits | 2 MB per page, 8 MB per scan, 512 KB for `robots.txt` |
-| Crawl limits | 8 pages; `robots.txt` applied to internal pages; crawling of internal pages stops if it cannot be read or asks for more than a 2 second delay |
+| Crawl limits | 8 pages; `robots.txt` applied to internal pages; internal crawling stops if fetching it fails or it asks for more than a 2 second delay |
 | Uploads | CSV or XLSX, 10 MB; upload and quality endpoints also limit files to 100 columns |
 | Input validation | Pydantic length and count limits, up to 1,000 evidence records per request |
 | SQL | Values are passed as query parameters |
@@ -484,9 +419,12 @@ erDiagram
 
 **Do not upload real personal or confidential data to a publicly reachable instance** until access control exists.
 
-**Scaling order:** authentication and rate limits, PostgreSQL, a bulk screening endpoint, background jobs for scans, then Redis caching if measurements justify it.
+**Scaling order:** authentication and rate limits, a bulk screening endpoint, background jobs for scans, then Redis caching if measurements justify it.
 
 ## Project structure
+
+<details>
+<summary><b>Show the directory tree</b></summary>
 
 ```text
 trustlead-ai/
@@ -494,7 +432,7 @@ trustlead-ai/
 ├── backend/
 │   ├── app/
 │   │   ├── main.py                 App setup, CORS, routers, health
-│   │   ├── database/db.py          SQLite connection and schema
+│   │   ├── database/db.py          PostgreSQL and SQLite connections, schema
 │   │   ├── routes/
 │   │   │   ├── analysis.py         Data quality
 │   │   │   ├── dashboard.py        Overview metrics
@@ -514,6 +452,7 @@ trustlead-ai/
 │   │       ├── website_intelligence.py   Fetching, crawling, extraction
 │   │       └── website_verification.py   Public URL validation
 │   ├── tests/                      Nine Pytest files
+│   ├── migrate_sqlite_to_postgres.py
 │   └── requirements.txt
 ├── frontend/
 │   ├── src/
@@ -528,6 +467,8 @@ trustlead-ai/
 │   └── vite.config.js
 └── sample_data/sample_leads.csv
 ```
+
+</details>
 
 ## Local setup on Windows
 
@@ -584,11 +525,12 @@ Open **http://localhost:5173**. Use `localhost`, not `127.0.0.1`, because only t
 
 ### Configuration
 
-The backend on `main` reads no environment variables. The frontend has one optional variable:
+Both variables are optional:
 
 | Variable | Default | Purpose |
 |---|---|---|
-| `VITE_API_BASE_URL` | `http://127.0.0.1:8000` | Backend address |
+| `VITE_API_BASE_URL` (frontend) | `http://127.0.0.1:8000` | Backend address |
+| `DATABASE_URL` (backend) | Not set, so SQLite | PostgreSQL connection string |
 
 To override it for local work, run this in `frontend`, then restart Vite:
 
@@ -596,9 +538,25 @@ To override it for local work, run this in `frontend`, then restart Vite:
 Set-Content -Path .env.local -Value "VITE_API_BASE_URL=http://127.0.0.1:8000"
 ```
 
-Never put secrets in `VITE_` variables; they are included in the browser bundle.
+To use PostgreSQL, set this in the backend window before starting Uvicorn:
+
+```powershell
+$env:DATABASE_URL = "postgresql://USER:PASSWORD@HOST/DBNAME?sslmode=require"
+```
+
+To copy local SQLite data into an empty PostgreSQL database, run these in `backend`:
+
+```powershell
+python migrate_sqlite_to_postgres.py          # counts only, writes nothing
+python migrate_sqlite_to_postgres.py --apply  # copies the records
+```
+
+Never commit a connection string, and never put secrets in `VITE_` variables, which are included in the browser bundle.
 
 ### Troubleshooting
+
+<details>
+<summary><b>Show common problems and fixes</b></summary>
 
 | Symptom | What to do |
 |---|---|
@@ -613,6 +571,8 @@ Never put secrets in `VITE_` variables; they are included in the browser bundle.
 | Vite dependency error | Check the Node version, delete `node_modules` with `Remove-Item -Recurse -Force node_modules`, run `npm ci` |
 | Database needs a reset | Stop the backend, then run `Remove-Item app\database\trustlead.db` in `backend`. This deletes all stored data |
 | Frontend calls the wrong API | Check `.env.local`, restart Vite; rebuild for production |
+
+</details>
 
 ## User guide
 
@@ -630,7 +590,7 @@ Never put secrets in `VITE_` variables; they are included in the browser bundle.
 | 10. <img src="https://api.iconify.design/lucide/shield-check.svg?color=%232563EB" width="20" height="20" alt=""> Screen outreach | In **Outreach Risk**, add suppressions and run bulk screening | Blocked and clear contacts |
 | 11. <img src="https://api.iconify.design/lucide/download.svg?color=%232563EB" width="20" height="20" alt=""> Export | In Evidence Intelligence, select **Export JSON** or **Export CSV** | A downloaded evidence report |
 
-The website scan count on Overview is not tracked on `main`, and the Overview card for Website Intelligence still says no endpoint exists. Use the sidebar to open the working page. The "Workspace Admin" profile is a fixed label, not a signed-in user.
+The website scan count on Overview is not filled in yet, and the Overview card for Website Intelligence still says no endpoint exists. Use the sidebar to open the working page. The "Workspace Admin" profile is a fixed label, not a signed-in user.
 
 ## Sample data demonstration
 
@@ -657,6 +617,9 @@ With the current scoring rules, the expected results are:
 
 Swagger UI at http://127.0.0.1:8000/docs lists request schemas and lets you try each endpoint. Upload endpoints take a multipart field named `file`.
 
+<details>
+<summary><b>Show all 22 endpoints and examples</b></summary>
+
 ### Service and data
 
 | Method | Endpoint | Purpose | Request and response |
@@ -675,6 +638,7 @@ Swagger UI at http://127.0.0.1:8000/docs lists request schemas and lets you try 
 | POST | `/api/scoring/analyze` | Lead scoring | File with required columns; returns scores |
 | POST | `/api/privacy/analyze` | PII analysis | File; returns counts and masked data |
 | POST | `/api/website-intelligence/scan` | Scan a website | `{"url": "..."}`; returns intelligence and crawl summary. 400 for unsafe URLs, 502 for failed scans |
+| GET | `/api/website-intelligence/history` | Recent scans | Optional `limit` query, 1 to 100, default 50 |
 
 ### Evidence and export
 
@@ -722,6 +686,8 @@ $body = @{ url = "https://example.com" } | ConvertTo-Json
 Invoke-RestMethod -Method Post -Uri http://127.0.0.1:8000/api/website-intelligence/scan -ContentType "application/json" -Body $body
 ```
 
+</details>
+
 ## Testing
 
 From `backend`, with the virtual environment active:
@@ -742,7 +708,7 @@ python -m pytest -q
 | `test_website_intelligence_api.py` | Scan endpoint success and errors |
 | `test_website_verification.py` | Unsafe URL rejection |
 
-API tests use the same SQLite file as the local application and leave some records in it. Back up the file first if its contents matter.
+API tests use the application's configured database and leave some records in it. Make sure `DATABASE_URL` is not pointing at production before running them.
 
 Frontend checks, from `frontend`:
 
@@ -763,27 +729,27 @@ The intended topology is a static frontend on **Vercel** and a Python web servic
 | Root directory | `frontend` | `backend` |
 | Build | `npm ci && npm run build` | `pip install -r requirements.txt` |
 | Output or start | `dist` | `uvicorn app.main:app --host 0.0.0.0 --port $PORT` |
-| Environment | `VITE_API_BASE_URL` = backend HTTPS address | Python 3.14 |
+| Environment | `VITE_API_BASE_URL` = backend HTTPS address | Python 3.14 and `DATABASE_URL` |
 
-**Before deploying from `main`**
+**Before deploying**
 
-1. Add the frontend's HTTPS origin to `allow_origins` in `backend/app/main.py`. It currently allows only `http://localhost:5173`, so a hosted frontend will be blocked.
-2. Plan for persistence. On a host with a temporary file system, SQLite data is lost on restart or redeploy.
+1. CORS allows `http://localhost:5173` and `https://trust-lead-ai.vercel.app`. Add any other frontend origin to `allow_origins` in `backend/app/main.py`.
+2. Set `DATABASE_URL`. Without it, SQLite data is lost when a host with a temporary file system restarts.
 3. Add access control before storing real data.
 
 **Verify:** open the backend `/health` address, then the frontend, and confirm it shows "Backend connected". Rebuild the frontend after changing `VITE_API_BASE_URL`.
 
 **Why not AWS:** AWS was not used for this deployment because the AWS free plan available to the author had expired. Vercel and Render were used instead.
 
-**Possible future cloud architecture (planned):** PostgreSQL for durable data, object storage for uploaded files, a job queue for large scans, Redis for caching, and AWS or another provider as load requires.
+**Possible future cloud architecture (planned):** object storage for uploaded files, a job queue for large scans, Redis for caching, and AWS or another provider as load requires.
 
 ## Roadmap
 
 | Phase | Scope | Status |
 |---|---|---|
-| **1. Current foundation** | Upload, data quality, rule-based scoring, website scanning, evidence and conflicts, suppression screening, evidence export, CI | Implemented on `main` |
+| **1. Current foundation** | Upload, data quality, rule-based scoring, website scanning with scan history and restriction detection, PostgreSQL support, evidence and conflicts, suppression screening, evidence export, CI | Implemented on `main` |
 | **2. Intelligence expansion** | More data sources, better company matching, enrichment workflows, advanced evidence confidence, configurable customer profiles, lead and report export | Planned |
-| **3. Enterprise readiness** | PostgreSQL, authentication, multi-tenancy, role-based access, audit logs, Redis caching, background jobs, CRM integrations | Planned |
+| **3. Enterprise readiness** | Authentication, multi-tenancy, role-based access, audit logs, Redis caching, background jobs, CRM integrations | Planned |
 | **4. Revenue intelligence** | Predictive prioritization, sales performance analytics, automated reports, search fund acquisition screening, workflow automation | Planned |
 
 ## Contributing, license and contact
