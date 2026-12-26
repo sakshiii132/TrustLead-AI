@@ -2,7 +2,7 @@
   <img src="https://capsule-render.vercel.app/api?type=waving&color=0:0B1026,50:2563EB,100:7C3AED&height=220&section=header&text=TRUSTLEAD%20AI&fontSize=56&fontColor=ffffff&animation=fadeIn&fontAlignY=38" alt="TRUSTLEAD AI banner" width="100%">
 </p>
 
-# 🚀 TRUSTLEAD AI
+# <img src="https://api.iconify.design/lucide/rocket.svg?color=%232563EB" width="28" height="28" alt=""> TRUSTLEAD AI
 
 ### Intelligent B2B Lead Generation. Verified Company Intelligence. Smarter Revenue Decisions.
 
@@ -29,6 +29,7 @@ Built for the Caprae Capital / SaaSquatch Leads development challenge, with engi
 ## Contents
 
 - [Product overview](#product-overview)
+- [Screenshots](#screenshots)
 - [Core features](#core-features)
 - [Why B2B companies need this](#why-b2b-companies-need-this)
 - [From lead data to revenue intelligence](#from-lead-data-to-revenue-intelligence)
@@ -62,9 +63,41 @@ Built for the Caprae Capital / SaaSquatch Leads development challenge, with engi
 
 This README describes the `main` branch. The repository also has a `migration/neon-postgres` branch with further backend work that is **not part of `main`**, including PostgreSQL support through `DATABASE_URL`, website scan history, access-restriction detection and CORS access for a hosted frontend. A `deploy/frontend-lead-upgrade` branch holds Lead Intelligence interface changes.
 
+## Screenshots
+
+### Overview
+
+Workspace status and the four capability areas.
+
+![Overview screen](docs/screenshots/overview.png)
+
+### Lead Intelligence
+
+A 100-record, 16-column test file uploaded and ready for analysis.
+
+![Lead Intelligence screen](docs/screenshots/lead-intelligence.png)
+
+### Evidence Intelligence
+
+The same test file analyzed: 248 claim groups, including 52 conflicts and 21 that need review.
+
+![Evidence Intelligence screen](docs/screenshots/evidence-intelligence.png)
+
+### Outreach Risk
+
+Suppression records and dataset contacts ready for bulk screening.
+
+![Outreach Risk screen](docs/screenshots/outreach-risk.png)
+
+### Website Intelligence
+
+A scan of ibm.com: 8 pages, with results marked unverified.
+
+![Website Intelligence screen](docs/screenshots/website-intelligence.png)
+
 ## Core features
 
-### 🧹 Lead Intelligence and Data Quality Engine
+### <img src="https://api.iconify.design/lucide/database.svg?color=%232563EB" width="20" height="20" alt=""> Lead Intelligence and Data Quality Engine
 
 **What it does**
 
@@ -83,7 +116,7 @@ This README describes the `main` branch. The repository also has a `migration/ne
 
 **Current limits:** duplicates are reported, not removed, and matching is exact on the company name (ignoring case and surrounding spaces). Email checks test format only, not deliverability.
 
-### 📈 Revenue Opportunity Prioritizer
+### <img src="https://api.iconify.design/lucide/trending-up.svg?color=%232563EB" width="20" height="20" alt=""> Revenue Opportunity Prioritizer
 
 **What it does:** gives each lead a score from 0 to 100, a High, Medium or Low category and a per-signal breakdown.
 
@@ -107,7 +140,7 @@ This README describes the `main` branch. The repository also has a `migration/ne
 
 **Current limits:** the target profile is set in code (`lead_scoring.py`), not in the interface. Text matching is exact, so `Bengaluru` does not match `bangalore`. Revenue must be a plain number and is treated as a single currency. Results keep the file's row order. A score indicates fit and does not predict or guarantee conversion.
 
-### 🌐 Website Intelligence and Safe Site Verification
+### <img src="https://api.iconify.design/lucide/globe.svg?color=%232563EB" width="20" height="20" alt=""> Website Intelligence and Safe Site Verification
 
 **What is automated**
 
@@ -129,7 +162,7 @@ This README describes the `main` branch. The repository also has a `migration/ne
 
 **Current limits:** no JavaScript rendering, so script-built sites may return little. Scans run while the request waits. `robots.txt` is applied to internal pages; the entry URL you submit is fetched before it is read.
 
-### 🔍 Lead Truth Engine: Evidence Intelligence
+### <img src="https://api.iconify.design/lucide/search-check.svg?color=%232563EB" width="20" height="20" alt=""> Lead Truth Engine: Evidence Intelligence
 
 **What it does**
 
@@ -153,7 +186,7 @@ This README describes the `main` branch. The repository also has a `migration/ne
 
 **Current limits:** the scores are heuristics, not the probability that a claim is true. A live analysis compares the claims in that submission; export reports analyze all saved evidence. A saved resolution is kept as an audit record and does not change the group's status or score. Reviewer names are typed text, not authenticated identities.
 
-### 🛡️ Outreach Intelligence Guard: Privacy and Suppression
+### <img src="https://api.iconify.design/lucide/shield-check.svg?color=%232563EB" width="20" height="20" alt=""> Outreach Intelligence Guard: Privacy and Suppression
 
 **What it does**
 
@@ -181,7 +214,7 @@ This README describes the `main` branch. The repository also has a `migration/ne
 
 These are operational controls. They do not provide or certify legal compliance.
 
-### 📦 Data Import and Export
+### <img src="https://api.iconify.design/lucide/package.svg?color=%232563EB" width="20" height="20" alt=""> Data Import and Export
 
 - **Import:** CSV and XLSX, with validation and preview
 - **Shared dataset:** upload once in Lead Intelligence, then analyze it in Evidence Intelligence and screen it in Outreach Risk
@@ -585,17 +618,17 @@ Never put secrets in `VITE_` variables; they are included in the browser bundle.
 
 | Step | Action | What you see |
 |---|---|---|
-| 1. 🏠 Open the workspace | Go to **Overview** | Backend status, record and evidence counts, data completeness, active suppressions |
-| 2. 🎯 Open Lead Intelligence | Use the sidebar | An upload area with progress steps |
-| 3. 📤 Upload | Choose a CSV or XLSX, select **Upload dataset** | Row and column counts and a preview |
-| 4. 🧹 Check quality | Run data quality analysis | Completeness, missing values, duplicates, invalid emails |
-| 5. 📊 Score leads | Run lead scoring | Scores, categories and breakdowns; needs `company`, `industry`, `location`, `employees`, `revenue`, `email` |
-| 6. 🔒 Check privacy | Run privacy analysis | Detected fields and a masked table |
-| 7. 🌐 Research a site | Open **Website Intelligence**, enter a full URL | Unverified company details and a crawl report |
-| 8. 🔍 Review evidence | Open **Evidence Intelligence**; analyze the shared dataset or add claims | Claim groups with status and strength |
-| 9. ⚖️ Resolve conflicts | Pick a value, give a reason, save | An entry in resolution history |
-| 10. 🛡️ Screen outreach | In **Outreach Risk**, add suppressions and run bulk screening | Blocked and clear contacts |
-| 11. 📥 Export | In Evidence Intelligence, select **Export JSON** or **Export CSV** | A downloaded evidence report |
+| 1. <img src="https://api.iconify.design/lucide/house.svg?color=%232563EB" width="20" height="20" alt=""> Open the workspace | Go to **Overview** | Backend status, record and evidence counts, data completeness, active suppressions |
+| 2. <img src="https://api.iconify.design/lucide/target.svg?color=%232563EB" width="20" height="20" alt=""> Open Lead Intelligence | Use the sidebar | An upload area with progress steps |
+| 3. <img src="https://api.iconify.design/lucide/upload.svg?color=%232563EB" width="20" height="20" alt=""> Upload | Choose a CSV or XLSX, select **Upload dataset** | Row and column counts and a preview |
+| 4. <img src="https://api.iconify.design/lucide/database.svg?color=%232563EB" width="20" height="20" alt=""> Check quality | Run data quality analysis | Completeness, missing values, duplicates, invalid emails |
+| 5. <img src="https://api.iconify.design/lucide/chart-column.svg?color=%232563EB" width="20" height="20" alt=""> Score leads | Run lead scoring | Scores, categories and breakdowns; needs `company`, `industry`, `location`, `employees`, `revenue`, `email` |
+| 6. <img src="https://api.iconify.design/lucide/lock.svg?color=%232563EB" width="20" height="20" alt=""> Check privacy | Run privacy analysis | Detected fields and a masked table |
+| 7. <img src="https://api.iconify.design/lucide/globe.svg?color=%232563EB" width="20" height="20" alt=""> Research a site | Open **Website Intelligence**, enter a full URL | Unverified company details and a crawl report |
+| 8. <img src="https://api.iconify.design/lucide/search-check.svg?color=%232563EB" width="20" height="20" alt=""> Review evidence | Open **Evidence Intelligence**; analyze the shared dataset or add claims | Claim groups with status and strength |
+| 9. <img src="https://api.iconify.design/lucide/scale.svg?color=%232563EB" width="20" height="20" alt=""> Resolve conflicts | Pick a value, give a reason, save | An entry in resolution history |
+| 10. <img src="https://api.iconify.design/lucide/shield-check.svg?color=%232563EB" width="20" height="20" alt=""> Screen outreach | In **Outreach Risk**, add suppressions and run bulk screening | Blocked and clear contacts |
+| 11. <img src="https://api.iconify.design/lucide/download.svg?color=%232563EB" width="20" height="20" alt=""> Export | In Evidence Intelligence, select **Export JSON** or **Export CSV** | A downloaded evidence report |
 
 The website scan count on Overview is not tracked on `main`, and the Overview card for Website Intelligence still says no endpoint exists. Use the sidebar to open the working page. The "Workspace Admin" profile is a fixed label, not a signed-in user.
 
@@ -739,6 +772,8 @@ The intended topology is a static frontend on **Vercel** and a Python web servic
 3. Add access control before storing real data.
 
 **Verify:** open the backend `/health` address, then the frontend, and confirm it shows "Backend connected". Rebuild the frontend after changing `VITE_API_BASE_URL`.
+
+**Why not AWS:** AWS was not used for this deployment because the AWS free plan available to the author had expired. Vercel and Render were used instead.
 
 **Possible future cloud architecture (planned):** PostgreSQL for durable data, object storage for uploaded files, a job queue for large scans, Redis for caching, and AWS or another provider as load requires.
 
