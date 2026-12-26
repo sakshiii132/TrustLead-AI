@@ -27,6 +27,8 @@
 
 Built for the Caprae Capital / SaaSquatch Leads development challenge, with engineering continued after the initial challenge build.
 
+> **Try it quickly:** [sample data is included in the repository](#sample-data-demonstration).
+
 ## Screenshots
 
 **Overview:** workspace status and capabilities.
@@ -594,7 +596,17 @@ The website scan count on Overview is not filled in yet, and the Overview card f
 
 ## Sample data demonstration
 
-[`sample_data/sample_leads.csv`](sample_data/sample_leads.csv) holds four fictional records with the fields `company`, `industry`, `location`, `employees`, `revenue` and `email`.
+**The repository includes sample data**, so you can try the application without preparing your own file. It is at [`sample_data/sample_leads.csv`](sample_data/sample_leads.csv) and holds four fictional records:
+
+```csv
+company,industry,location,employees,revenue,email
+AlphaTech,SaaS,Mumbai,120,5000000,contact@example.com
+BetaWorks,Finance,Pune,60,2500000,hello@example.com
+CloudNova,Technology,Bangalore,250,8000000,info@example.com
+DataBridge,Consulting,Delhi,40,1500000,sales@example.com
+```
+
+Upload it in **Lead Intelligence** to start.
 
 With the current scoring rules, the expected results are:
 
