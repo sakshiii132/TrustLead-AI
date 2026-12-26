@@ -359,3 +359,434 @@ def test_normal_subpage_is_scanned_successfully(monkeypatch):
     assert result["crawl_summary"]["pages_restricted"] == 0
     assert result["crawl_summary"]["pages_failed"] == 0
     assert len(result["pages"]) == 2
+
+
+def test_prefers_schema_org_company_name():
+    html = """
+    <html>
+      <head>
+        <title>Home | Official Website</title>
+        <script type="application/ld+json">
+        {
+          "@context": "https://schema.org",
+          "@type": "Corporation",
+          "name": "Microsoft Corporation"
+        }
+        </script>
+      </head>
+      <body>
+        <img class="company-logo" alt="Microsoft">
+      </body>
+    </html>
+    """
+
+    result = extract_website_intelligence(
+        html,
+        "https://microsoft.com",
+    )
+
+    assert result["company_name_candidate"] == "Microsoft Corporation"
+    assert result["company_name_source"] == "schema_org"
+    assert result["company_name_confidence"] == 0.98
+
+
+def test_uses_logo_alt_when_higher_priority_metadata_missing():
+    html = """
+    <html>
+      <head><title>Home | Official Website</title></head>
+      <body>
+        <img class="site-logo" alt="Acme Technologies">
+      </body>
+    </html>
+    """
+
+    result = extract_website_intelligence(
+        html,
+        "https://acme.com",
+    )
+
+    assert result["company_name_candidate"] == "Acme Technologies"
+    assert result["company_name_source"] == "logo_alt"
+
+
+def test_rejects_generic_page_title():
+    html = """
+    <html>
+      <head><title>Home | Official Website</title></head>
+      <body><p>Welcome to our website.</p></body>
+    </html>
+    """
+
+    result = extract_website_intelligence(
+        html,
+        "https://example.com",
+    )
+
+    assert result["company_name_candidate"] is None
+    assert result["company_name_source"] is None
+    assert result["company_name_confidence"] == 0.0
+
+
+def test_uses_cleaned_page_title_as_fallback():
+    html = """
+    <html>
+      <head><title>Acme Technologies | Home</title></head>
+      <body><p>Business software solutions.</p></body>
+    </html>
+    """
+
+    result = extract_website_intelligence(
+        html,
+        "https://acme.com",
+    )
+
+    assert result["company_name_candidate"] == "Acme Technologies"
+    assert result["company_name_source"] == "page_title"
+
+
+def test_extracts_employee_count_from_schema_org():
+    html = """
+    <html><head>
+      <script type="application/ld+json">
+      {
+        "@context": "https://schema.org",
+        "@type": "Corporation",
+        "name": "Acme Technologies",
+        "numberOfEmployees": {
+          "@type": "QuantitativeValue",
+          "value": 125
+        }
+      }
+      </script>
+    </head><body></body></html>
+    """
+
+    result = extract_website_intelligence(html, "https://acme.com")
+
+    assert result["employee_count_candidate"] == 125
+    assert result["employee_count_source"] == "schema_org"
+    assert result["employee_count_confidence"] == 0.98
+
+
+def test_extracts_annual_revenue_with_currency_from_schema_org():
+    html = """
+    <html><head>
+      <script type="application/ld+json">
+      {
+        "@context": "https://schema.org",
+        "@type": "Organization",
+        "name": "Acme Technologies",
+        "annualRevenue": {
+          "@type": "MonetaryAmount",
+          "value": 2500000,
+          "currency": "INR"
+        }
+      }
+      </script>
+    </head><body></body></html>
+    """
+
+    result = extract_website_intelligence(html, "https://acme.com")
+
+    assert result["revenue_candidate"] == {
+        "amount": 2500000,
+        "currency": "INR",
+    }
+    assert result["revenue_source"] == "schema_org"
+    assert result["revenue_confidence"] == 0.98
+
+
+def test_rejects_invalid_schema_org_company_metrics():
+    html = """
+    <html><head>
+      <script type="application/ld+json">
+      {
+        "@context": "https://schema.org",
+        "@type": "Organization",
+        "name": "Acme Technologies",
+        "numberOfEmployees": -10,
+        "annualRevenue": "unknown"
+      }
+      </script>
+    </head><body></body></html>
+    """
+
+    result = extract_website_intelligence(html, "https://acme.com")
+
+    assert result["employee_count_candidate"] is None
+    assert result["employee_count_confidence"] == 0.0
+    assert result["revenue_candidate"] is None
+    assert result["revenue_confidence"] == 0.0
+
+
+def test_returns_empty_metrics_without_schema_org_evidence():
+    html = """
+    <html>
+      <head><title>Acme Technologies</title></head>
+      <body><p>Serving customers worldwide.</p></body>
+    </html>
+    """
+
+    result = extract_website_intelligence(html, "https://acme.com")
+
+    assert result["employee_count_candidate"] is None
+    assert result["employee_count_source"] is None
+    assert result["revenue_candidate"] is None
+    assert result["revenue_source"] is None
+
+
+def test_rejects_placeholder_and_malformed_emails():
+    html = """
+    <html><body>
+      <p>Contact: info@example.com</p>
+      <p>Sales: user@localhost</p>
+      <p>Invalid: user..name@acme.com</p>
+      <p>Invalid: .user@acme.com</p>
+      <p>Invalid: user@-acme.com</p>
+      <p>Valid: sales@acme.com</p>
+    </body></html>
+    """
+
+    result = extract_website_intelligence(html, "https://acme.com")
+
+    assert result["emails"] == ["sales@acme.com"]
+
+
+def test_rejects_repeated_and_sequential_phone_numbers():
+    html = """
+    <html><body>
+      <p>Repeated: 9999999999</p>
+      <p>Sequential: 1234567890</p>
+      <p>Valid: +91 9876543210</p>
+    </body></html>
+    """
+
+    result = extract_website_intelligence(html, "https://acme.com")
+
+    assert "+91 9876543210" in result["phone_numbers"]
+    assert not any(
+        phone.replace(" ", "") in {
+            "9999999999",
+            "1234567890",
+        }
+        for phone in result["phone_numbers"]
+    )
+
+
+def test_company_name_cleaner_rejects_generic_page_labels():
+    from app.services.website_intelligence import _clean_company_name
+
+    invalid_names = [
+        "Home",
+        "Welcome",
+        "Contact Us",
+        "About Us",
+        "Our Services",
+        "Sign In",
+        "Privacy Policy",
+        "Page Not Found",
+    ]
+
+    for name in invalid_names:
+        assert _clean_company_name(name) is None
+
+
+def test_company_name_cleaner_preserves_real_company_names():
+    from app.services.website_intelligence import _clean_company_name
+
+    assert _clean_company_name("Acme Technologies - Home") == "Acme Technologies"
+    assert _clean_company_name("Acme Technologies | Contact Us") == "Acme Technologies"
+    assert _clean_company_name("CloudNova") == "CloudNova"
+
+
+def test_heading_extraction_rejects_generic_and_duplicate_headings():
+    html = """
+    <html><body>
+      <h1>Home</h1>
+      <h2>Contact Us</h2>
+      <h2>Privacy Policy</h2>
+      <h2>Our AI Platform</h2>
+      <h2>Our AI Platform</h2>
+      <h3>Enterprise Lead Intelligence</h3>
+    </body></html>
+    """
+
+    result = extract_website_intelligence(html, "https://acme.com")
+
+    assert "Home" not in result["headings"]
+    assert "Contact Us" not in result["headings"]
+    assert "Privacy Policy" not in result["headings"]
+    assert result["headings"].count("Our AI Platform") == 1
+    assert "Enterprise Lead Intelligence" in result["headings"]
+
+
+def test_heading_extraction_preserves_meaningful_business_headings():
+    html = """
+    <html><body>
+      <h1>Acme Technologies</h1>
+      <h2>Trusted Data Solutions for Modern Businesses</h2>
+      <h3>Our Enterprise Products</h3>
+    </body></html>
+    """
+
+    result = extract_website_intelligence(html, "https://acme.com")
+
+    assert "Acme Technologies" in result["headings"]
+    assert "Trusted Data Solutions for Modern Businesses" in result["headings"]
+    assert "Our Enterprise Products" in result["headings"]
+
+
+def test_meta_description_rejects_generic_boilerplate():
+    html = """
+    <html><head>
+      <meta name="description" content="Welcome to our website">
+    </head><body></body></html>
+    """
+
+    result = extract_website_intelligence(html, "https://acme.com")
+
+    assert result["meta_description"] is None
+
+
+def test_meta_description_preserves_meaningful_business_summary():
+    html = """
+    <html><head>
+      <meta name="description"
+            content="  Business   software solutions for modern enterprises.  ">
+    </head><body></body></html>
+    """
+
+    result = extract_website_intelligence(html, "https://acme.com")
+
+    assert result["meta_description"] == (
+        "Business software solutions for modern enterprises."
+    )
+
+
+def test_meta_description_rejects_excessively_long_content():
+    description = "A" * 501
+    html = f"""
+    <html><head>
+      <meta name="description" content="{description}">
+    </head><body></body></html>
+    """
+
+    result = extract_website_intelligence(html, "https://acme.com")
+
+    assert result["meta_description"] is None
+
+
+def test_aggregate_page_claim_returns_insufficient_without_evidence():
+    result = website._aggregate_page_claim(
+        [],
+        "employee_count_candidate",
+        "employee_count_source",
+        "employee_count_confidence",
+    )
+
+    assert result["value"] is None
+    assert result["verification_status"] == "insufficient"
+
+
+def test_aggregate_page_claim_marks_single_page_as_unverified():
+    pages = [{
+        "employee_count_candidate": 125,
+        "employee_count_source": "schema_org",
+        "employee_count_confidence": 0.98,
+        "source_url": "https://acme.com/about",
+    }]
+
+    result = website._aggregate_page_claim(
+        pages,
+        "employee_count_candidate",
+        "employee_count_source",
+        "employee_count_confidence",
+    )
+
+    assert result["value"] == 125
+    assert result["verification_status"] == "unverified"
+    assert result["supporting_page_count"] == 1
+
+
+def test_aggregate_page_claim_marks_matching_values_consistent():
+    pages = [
+        {
+            "employee_count_candidate": 125,
+            "employee_count_source": "schema_org",
+            "employee_count_confidence": 0.98,
+            "source_url": "https://acme.com",
+        },
+        {
+            "employee_count_candidate": 125,
+            "employee_count_source": "schema_org",
+            "employee_count_confidence": 0.98,
+            "source_url": "https://acme.com/about",
+        },
+    ]
+
+    result = website._aggregate_page_claim(
+        pages,
+        "employee_count_candidate",
+        "employee_count_source",
+        "employee_count_confidence",
+    )
+
+    assert result["value"] == 125
+    assert result["verification_status"] == "consistent"
+    assert result["supporting_page_count"] == 2
+
+
+def test_aggregate_page_claim_preserves_conflicting_candidates():
+    pages = [
+        {
+            "employee_count_candidate": 125,
+            "employee_count_source": "schema_org",
+            "employee_count_confidence": 0.98,
+            "source_url": "https://acme.com",
+        },
+        {
+            "employee_count_candidate": 150,
+            "employee_count_source": "schema_org",
+            "employee_count_confidence": 0.98,
+            "source_url": "https://acme.com/about",
+        },
+    ]
+
+    result = website._aggregate_page_claim(
+        pages,
+        "employee_count_candidate",
+        "employee_count_source",
+        "employee_count_confidence",
+    )
+
+    assert result["value"] is None
+    assert result["verification_status"] == "conflict"
+    assert {item["value"] for item in result["candidates"]} == {125, 150}
+
+
+def test_aggregate_page_claim_detects_revenue_currency_conflict():
+    pages = [
+        {
+            "revenue_candidate": {"amount": 2500000, "currency": "INR"},
+            "revenue_source": "schema_org",
+            "revenue_confidence": 0.98,
+            "source_url": "https://acme.com",
+        },
+        {
+            "revenue_candidate": {"amount": 2500000, "currency": "USD"},
+            "revenue_source": "schema_org",
+            "revenue_confidence": 0.98,
+            "source_url": "https://acme.com/about",
+        },
+    ]
+
+    result = website._aggregate_page_claim(
+        pages,
+        "revenue_candidate",
+        "revenue_source",
+        "revenue_confidence",
+    )
+
+    assert result["value"] is None
+    assert result["verification_status"] == "conflict"
+    assert len(result["candidates"]) == 2
