@@ -1,4 +1,5 @@
-from fastapi import APIRouter, HTTPException
+﻿from fastapi import APIRouter, HTTPException
+from fastapi.encoders import jsonable_encoder
 from fastapi.responses import JSONResponse, StreamingResponse
 from pydantic import BaseModel, Field, HttpUrl
 from typing import Optional
@@ -112,7 +113,7 @@ def export_evidence_json(company: Optional[str] = None):
     }
 
     return JSONResponse(
-        content=report,
+        content=jsonable_encoder(report),
         headers={
             "Content-Disposition": 'attachment; filename="trustlead_evidence_report.json"'
         }
@@ -361,3 +362,5 @@ def analyze_uploaded_dataset(dataset_id: str):
         "saved_records": saved_records,
         "report": report
     }
+
+
