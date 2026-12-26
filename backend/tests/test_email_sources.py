@@ -1,4 +1,4 @@
-from app.services.website_intelligence import _build_email_sources
+﻿from app.services.website_intelligence import _build_email_sources
 
 
 def test_email_sources_include_their_origin_pages():
@@ -31,6 +31,7 @@ def test_email_sources_include_their_origin_pages():
         "Contact Acme",
     ]
     assert contact["verification_status"] == "unverified"
+    assert contact["supporting_page_count"] == 2
 
 
 def test_email_sources_remove_duplicates():
