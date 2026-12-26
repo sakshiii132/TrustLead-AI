@@ -1,4 +1,4 @@
-import pytest
+﻿import pytest
 from app.services import website_intelligence as website
 
 from app.services.website_intelligence import (
@@ -172,6 +172,39 @@ def test_rejects_phone_candidates_outside_digit_limits():
 
 
 
+def test_rejects_report_years_and_statistics_as_phone_numbers():
+    html = """
+    <html><body>
+        <p>Report period: 2024-2025</p>
+        <p>Reports published: 360 2026</p>
+        <p>Reference number: 8860726</p>
+        <p>Phone: +91 9876543210</p>
+    </body></html>
+    """
+
+    result = extract_website_intelligence(
+        html,
+        "https://example.com",
+    )
+
+    assert "+91 9876543210" in result["phone_numbers"]
+    assert result["phone_numbers"] == ["+91 9876543210"]
+
+
+def test_extracts_phone_number_from_tel_link():
+    html = """
+    <html><body>
+        <a href="tel:+91 9876543210">Call us</a>
+    </body></html>
+    """
+
+    result = extract_website_intelligence(
+        html,
+        "https://example.com",
+    )
+
+    assert "+91 9876543210" in result["phone_numbers"]
+
 @pytest.mark.parametrize(
     "status_code, html, expected_status",
     [
@@ -219,6 +252,39 @@ def test_scan_stops_when_homepage_restricts_access(
     assert result["intelligence"] is None
     assert result["crawl_summary"]["pages_scanned"] == 0
     assert result["pages"][0]["status"] == "restricted"
+
+def test_rejects_report_years_and_statistics_as_phone_numbers():
+    html = """
+    <html><body>
+        <p>Report period: 2024-2025</p>
+        <p>Reports published: 360 2026</p>
+        <p>Reference number: 8860726</p>
+        <p>Phone: +91 9876543210</p>
+    </body></html>
+    """
+
+    result = extract_website_intelligence(
+        html,
+        "https://example.com",
+    )
+
+    assert "+91 9876543210" in result["phone_numbers"]
+    assert result["phone_numbers"] == ["+91 9876543210"]
+
+
+def test_extracts_phone_number_from_tel_link():
+    html = """
+    <html><body>
+        <a href="tel:+91 9876543210">Call us</a>
+    </body></html>
+    """
+
+    result = extract_website_intelligence(
+        html,
+        "https://example.com",
+    )
+
+    assert "+91 9876543210" in result["phone_numbers"]
 
 @pytest.mark.parametrize(
     "status_code, html, expected_status",

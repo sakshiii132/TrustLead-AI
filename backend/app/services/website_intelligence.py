@@ -678,12 +678,37 @@ def extract_website_intelligence(
         if is_valid_email(email)
     })
 
-    # Extract telephone-like strings and reject implausible sequences.
-    phone_pattern = (
+    # Extract telephone-like strings, requiring context for ambiguous numbers.
+    phone_pattern = re.compile(
         r"(?<!\w)(?:\+?\d[\d\s().-]{5,}\d)(?!\w)"
     )
 
-    phone_candidates = re.findall(phone_pattern, page_text)
+    phone_candidates = []
+
+    for match in phone_pattern.finditer(page_text):
+        prefix = page_text[max(0, match.start() - 60):match.start()]
+        has_phone_label = bool(re.search(
+            r"(?:phone|telephone|tel|call|contact|mobile|whatsapp)"
+            r"(?:\s+(?:number|no\.?|us))?\s*[:#-]?\s*$",
+            prefix,
+            re.IGNORECASE,
+        ))
+
+        is_international = match.group().lstrip().startswith("+")
+
+        if has_phone_label or is_international:
+            phone_candidates.append(match.group())
+
+    # Explicit telephone links are strong phone evidence.
+    for link in soup.find_all("a", href=True):
+        href = link.get("href", "").strip()
+
+        if href.lower().startswith("tel:"):
+            telephone_value = href[4:].split("?", 1)[0]
+            match = phone_pattern.search(telephone_value)
+
+            if match:
+                phone_candidates.append(match.group())
 
     def is_implausible_phone(digits):
         if len(set(digits)) == 1:
