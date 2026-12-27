@@ -670,6 +670,8 @@ A redeploy of the frontend is not needed for a backend recovery. Redeploy it onl
 > - **Later checks:** health and dashboard metrics returned `HTTP 200`, the latter with valid data. The production CORS header was present and correct.
 > - **Cause:** the original cause of the intermittent 502 errors is **unknown**. These later checks do not guarantee that it will not recur.
 
+> **Troubleshooting note (project health vs. Render availability):** During the December 27, 2026 investigation, no application-code failure was confirmed in TRUSTLEAD AI. The health and dashboard metrics endpoints and the production CORS header passed subsequent verification. The intermittent 502 errors appear to be associated with Render backend availability, but the original cause remains unconfirmed because it has not been established from deployment logs. A 502 can also follow an application crash or failed start, so application code is not ruled out. If this happens again, check Render service status and deployment logs before modifying application code or CORS settings.
+
 ## User guide
 
 | Step | Action | What you see |
