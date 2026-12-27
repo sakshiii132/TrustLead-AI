@@ -87,3 +87,9 @@ Press `Ctrl + C` in each window to stop.
 | Port 5173 or 8000 is busy | Close the other program using it |
 
 The application stores data in a local SQLite file, so no database setup is needed. Leave `DATABASE_URL` unset for local use.
+
+## Live deployment errors
+
+This applies to the hosted app, not your local setup.
+
+> **Troubleshooting note (project health vs. Render availability):** During the December 27, 2026 investigation, no application-code failure was confirmed in TRUSTLEAD AI. The health and dashboard metrics endpoints and the production CORS header passed subsequent verification. The intermittent 502 errors appear to be associated with Render backend availability, but the original cause remains unconfirmed because it has not been established from deployment logs. A 502 can also follow an application crash or failed start, so application code is not ruled out. If this happens again, check Render service status and deployment logs before modifying application code or CORS settings.
