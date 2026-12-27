@@ -602,12 +602,73 @@ Never commit a connection string, and never put secrets in `VITE_` variables, wh
 | Port 8000 is busy | Run `Get-NetTCPConnection -LocalPort 8000` and stop the owning process, or change the port and `VITE_API_BASE_URL` |
 | Port 5173 is busy | Stop the other process; another port is blocked by CORS |
 | "Backend offline" | Open the health address and confirm Uvicorn is running |
-| CORS error | Open the app at `http://localhost:5173`, or add your origin to `allow_origins` in `main.py` |
+| CORS error | **Local:** open the app at `http://localhost:5173`. **Production:** check the HTTP status and response headers before changing CORS settings; see [Production Backend Troubleshooting](#production-backend-troubleshooting-vercel--render) |
 | Vite dependency error | Check the Node version, delete `node_modules` with `Remove-Item -Recurse -Force node_modules`, run `npm ci` |
 | Database needs a reset | Stop the backend, then run `Remove-Item app\database\trustlead.db` in `backend`. This deletes all stored data |
 | Frontend calls the wrong API | Check `.env.local`, restart Vite; rebuild for production |
 
 </details>
+
+#### Production Backend Troubleshooting (Vercel + Render)
+
+| Service | Address |
+|---|---|
+| Frontend (Vercel) | https://trust-lead-ai.vercel.app |
+| Backend (Render) | https://trustlead-ai-backend.onrender.com |
+
+**A browser CORS error can be a side effect of a 502.** When Render returns `502 Bad Gateway`, the error response may come from Render's proxy rather than the application, so it can lack the `Access-Control-Allow-Origin` header. The browser then reports a CORS error or `Failed to fetch`. This alone does not show that CORS is misconfigured, so check the HTTP status first.
+
+**1. Check backend health**
+
+```powershell
+curl.exe -i https://trustlead-ai-backend.onrender.com/health
+```
+
+Expect `HTTP 200`. This endpoint does not query the database, so it does not confirm that the database is working.
+
+**2. Verify the production CORS origin**
+
+```powershell
+curl.exe -i -H "Origin: https://trust-lead-ai.vercel.app" https://trustlead-ai-backend.onrender.com/health
+```
+
+Expect `HTTP 200` and `access-control-allow-origin: https://trust-lead-ai.vercel.app`.
+
+**3. Test dashboard metrics**
+
+```powershell
+curl.exe -i -H "Origin: https://trust-lead-ai.vercel.app" https://trustlead-ai-backend.onrender.com/api/dashboard/metrics
+```
+
+Expect `HTTP 200`, the same CORS header and a JSON body containing the metrics.
+
+| Result | Next step |
+|---|---|
+| 502 or no response | Inspect Render (below) |
+| Health succeeds but metrics fail | Check the Render logs for application or database errors |
+| Both return 200 but the CORS header is missing or different | Compare `allow_origins` in the deployed version of `backend/app/main.py` with the frontend origin |
+| All checks pass | Retest the frontend (below) |
+
+**4. Inspect Render**
+
+1. In the Render dashboard, open the backend service and check its status and recent events. Note any failed deploy or instance failure, with its time.
+2. In **Logs**, around the time of the error, look for startup errors (failed dependency installs, import errors, the server not binding to `$PORT`) and crashes (Python tracebacks, unexpected exits, memory limits).
+3. Look for database connection failures, such as Psycopg `OperationalError`, timeouts or authentication errors. Check that `DATABASE_URL` is set and that the database is available. Do not paste the connection string into issues or chat.
+4. Restart the service (**Manual Deploy → Restart service**) only if it is unresponsive or has crashed and has not recovered. Save the relevant log lines first. A restart does not fix a code, configuration or database fault.
+
+**5. Retest the Vercel frontend**
+
+1. Repeat the three checks above.
+2. Open https://trust-lead-ai.vercel.app and hard refresh with `Ctrl+F5`.
+3. In the browser developer tools, open **Network**, then confirm that the metrics request returns 200 and the dashboard loads.
+
+A redeploy of the frontend is not needed for a backend recovery. Redeploy it only if `VITE_API_BASE_URL` or the frontend code has changed.
+
+> **Incident note, December 27, 2026**
+>
+> - **Observed:** intermittent `502 Bad Gateway`, `Failed to fetch` and missing `Access-Control-Allow-Origin` errors in the browser; dashboard metrics did not load.
+> - **Later checks:** health and dashboard metrics returned `HTTP 200`, the latter with valid data. The production CORS header was present and correct.
+> - **Cause:** the original cause of the intermittent 502 errors is **unknown**. These later checks do not guarantee that it will not recur.
 
 ## User guide
 
