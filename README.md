@@ -19,7 +19,13 @@
 ![PostgreSQL](https://img.shields.io/badge/PostgreSQL-supported-4169E1?logo=postgresql&logoColor=white)
 ![SQLite](https://img.shields.io/badge/SQLite-local-003B57?logo=sqlite&logoColor=white)
 
-**[Open the live app](https://trust-lead-ai.vercel.app/)**
+<p align="center">
+  <a href="https://trust-lead-ai.vercel.app/"><b>Open the live app</b></a> &nbsp;•&nbsp;
+  <a href="#product-tour"><b>Product tour</b></a> &nbsp;•&nbsp;
+  <a href="#architecture"><b>Architecture</b></a> &nbsp;•&nbsp;
+  <a href="#local-setup-on-windows"><b>Run it locally</b></a> &nbsp;•&nbsp;
+  <a href="#api-reference"><b>API</b></a>
+</p>
 
 **TRUSTLEAD AI is a B2B lead intelligence platform that helps teams decide which company data they can act on.** It checks data quality, scores opportunities with a visible breakdown, scans public company websites, compares evidence from multiple sources and screens contacts against a suppression list, all in one workspace.
 
@@ -27,39 +33,64 @@
 
 Built for the Caprae Capital / SaaSquatch Leads development challenge, with engineering continued after the initial challenge build.
 
-> **Try it quickly:** [sample data is included in the repository](#sample-data-demonstration).
+> **Try it quickly:** [sample data is included in the repository](#sample-data-demonstration), including a separate [Website Intelligence test dataset](#website-intelligence-test-dataset).
 
-## Screenshots
+## Product tour
 
-**Overview:** workspace status and capabilities.
+Five dashboards take a lead list from upload to a decision.
 
-![Overview screen](docs/screenshots/overview.png)
+```mermaid
+flowchart LR
+    A([Upload lead list]) --> B[Check quality<br>and score]
+    B --> C[Compare<br>evidence]
+    C --> D[Screen<br>outreach]
+    D --> E([Act with<br>clearer information])
+    W[Website research] -. reviewed by a person .-> C
+```
 
-**Lead Intelligence:** a 100-record test file uploaded and ready for scoring.
+| Dashboard | Question it answers |
+|---|---|
+| **Overview** | Is the workspace connected and what can it do? |
+| **Lead Intelligence** | Which leads fit best, and why? |
+| **Evidence Intelligence** | Do the sources agree? |
+| **Outreach Risk** | Who should not be contacted? |
+| **Website Intelligence** | What does the company's website say? |
 
-![Lead Intelligence screen](docs/screenshots/lead-intelligence.png)
+### 1. Overview
 
-**Evidence conflicts:** 248 claim groups, including 52 conflicts and 21 needing review.
+Backend connection status and an entry point to each workflow.
 
-![Evidence conflicts screen](docs/screenshots/evidence-intelligence.png)
+<img src="docs/screenshots/overview.png" alt="Overview dashboard with backend status and platform capabilities" width="100%">
 
-**Outreach screening:** suppression records and contacts ready for bulk screening.
+### 2. Lead Intelligence
 
-![Outreach screening screen](docs/screenshots/outreach-risk.png)
+The four sample leads, scored from 100 to 25 with a point breakdown for each signal, priority filter and CSV export.
 
-<details>
-<summary><b>Website Intelligence</b></summary>
+<img src="docs/screenshots/lead-intelligence.png" alt="Lead Intelligence dashboard showing scored leads and score breakdowns" width="100%">
 
-<br>
+### 3. Evidence Intelligence
 
-A scan of ibm.com covering 8 pages, with results marked unverified.
+Two sources report different employee counts (120 and 200). The claim is marked as a **conflict** and a person chooses the accepted value.
 
-![Website Intelligence screen](docs/screenshots/website-intelligence.png)
+<img src="docs/screenshots/evidence-intelligence.png" alt="Evidence Intelligence dashboard showing an employee count conflict between two sources" width="100%">
 
-</details>
+### 4. Outreach Risk
+
+Bulk screening blocks a suppressed email and a suppressed company, and shows the reason for each.
+
+<img src="docs/screenshots/outreach-risk.png" alt="Outreach Risk dashboard showing two blocked and two clear records" width="100%">
+
+### 5. Website Intelligence
+
+Enter a public company URL to start a scan. Results are labelled unverified.
+
+<img src="docs/screenshots/website-intelligence.png" alt="Website Intelligence dashboard ready to scan a company website" width="100%">
+
+<sub>Screenshots were captured from a local run using fictional sample data and demonstration claims.</sub>
 
 ## Contents
 
+- [Product tour](#product-tour)
 - [Product overview](#product-overview)
 - [Core features](#core-features)
 - [Why B2B companies need this](#why-b2b-companies-need-this)
@@ -467,7 +498,9 @@ trustlead-ai/
 │   ├── index.html
 │   ├── package.json
 │   └── vite.config.js
-└── sample_data/sample_leads.csv
+└── sample_data/
+    ├── sample_leads.csv        Four fictional leads
+    └── trustlead_website_intelligence_test_dataset.csv   Company websites to test scanning
 ```
 
 </details>
@@ -624,6 +657,18 @@ With the current scoring rules, the expected results are:
 3. To see a conflict, submit two claims for `AlphaTech` and field `employees` with values `120` and `200` from different sources, then resolve it.
 4. In Outreach Risk, suppress `contact@example.com` and run bulk screening. AlphaTech is blocked.
 5. Export the evidence report.
+
+### Website Intelligence test dataset
+
+A separate dataset for trying Website Intelligence is at [`sample_data/trustlead_website_intelligence_test_dataset.csv`](sample_data/trustlead_website_intelligence_test_dataset.csv). It lists 10 companies with these columns: `company`, `website`, `industry`, `location`, `employees`, `revenue` and `email`.
+
+The companies are IBM, Oracle, Microsoft, Salesforce, Adobe, Cisco, Infosys, Tata Consultancy Services, Accenture and NVIDIA.
+
+**How to use it:** open **Website Intelligence**, copy one URL from the `website` column, enter it and run the scan. The scanner takes one URL at a time and does not import the file. Results depend on the live site, and some sites may restrict automated access or need JavaScript.
+
+You can also upload the file in **Lead Intelligence**. The `revenue` and `email` columns are empty. With the current scoring rules, all 10 companies are **Low** priority (IBM, Oracle, Microsoft, Salesforce and Adobe score 37; the other five score 7), because these large companies fall outside the default employee-size profile.
+
+The company details in the file are test inputs, not verified facts.
 
 ## API reference
 
