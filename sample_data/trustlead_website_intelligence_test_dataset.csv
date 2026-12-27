@@ -1,0 +1,11 @@
+company,website,industry,location,employees,revenue,email
+IBM,https://www.ibm.com/,Technology,"Armonk, New York",280000,,
+Oracle,https://www.oracle.com/,Software,"Austin, Texas",159000,,
+Microsoft,https://www.microsoft.com/,Technology,"Redmond, Washington",220000,,
+Salesforce,https://www.salesforce.com/,Software,"San Francisco, California",76000,,
+Adobe,https://www.adobe.com/,Software,"San Jose, California",30000,,
+Cisco,https://www.cisco.com/,Networking,"San Jose, California",90000,,
+Infosys,https://www.infosys.com/,IT Services,"Bengaluru, India",320000,,
+Tata Consultancy Services,https://www.tcs.com/,IT Services,"Mumbai, India",600000,,
+Accenture,https://www.accenture.com/,IT Services,"Dublin, Ireland",770000,,
+NVIDIA,https://www.nvidia.com/,Semiconductors,"Santa Clara, California",36000,,
