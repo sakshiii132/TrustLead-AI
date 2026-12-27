@@ -58,7 +58,7 @@ Open **http://localhost:5173**. Use `localhost`, not `127.0.0.1`.
 
 ## Starting it again later
 
-Backend window, from `trustlead-ai`:
+**Backend window**, from `trustlead-ai`:
 
 ```powershell
 Set-Location backend
@@ -67,7 +67,7 @@ Set-ExecutionPolicy -Scope Process -ExecutionPolicy Bypass
 python -m uvicorn app.main:app --reload
 ```
 
-Frontend window, from `trustlead-ai`:
+**Frontend window**, from `trustlead-ai`:
 
 ```powershell
 Set-Location frontend
@@ -88,8 +88,88 @@ Press `Ctrl + C` in each window to stop.
 
 The application stores data in a local SQLite file, so no database setup is needed. Leave `DATABASE_URL` unset for local use.
 
-## Live deployment errors
+## Production Troubleshooting (Vercel + Render)
 
-This applies to the hosted app, not your local setup.
+This section applies to the hosted application, not your local development setup.
 
-> **Troubleshooting note (project health vs. Render availability):** During the December 27, 2026 investigation, no application-code failure was confirmed in TRUSTLEAD AI. The health and dashboard metrics endpoints and the production CORS header passed subsequent verification. The intermittent 502 errors appear to be associated with Render backend availability, but the original cause remains unconfirmed because it has not been established from deployment logs. A 502 can also follow an application crash or failed start, so application code is not ruled out. If this happens again, check Render service status and deployment logs before modifying application code or CORS settings.
+### Understanding production errors
+
+The deployed application uses:
+
+- **Frontend:** https://trust-lead-ai.vercel.app
+- **Backend:** https://trustlead-ai-backend.onrender.com
+
+If the frontend displays `Backend offline`, `Failed to fetch`, or a `502 Bad Gateway` error, the hosted backend may be temporarily unavailable.
+
+A browser message such as `No Access-Control-Allow-Origin header` does not automatically mean that CORS is incorrectly configured. If Render returns a 502 response, the error response may not contain the expected CORS headers.
+
+### Verify backend availability
+
+Open PowerShell and run:
+
+**1. Check backend health**
+
+```powershell
+curl.exe -i https://trustlead-ai-backend.onrender.com/health
+```
+
+Expected result: `HTTP 200 OK` with a healthy service response.
+
+**2. Verify production CORS**
+
+```powershell
+curl.exe -i -H "Origin: https://trust-lead-ai.vercel.app" https://trustlead-ai-backend.onrender.com/health
+```
+
+Look for the following response header:
+
+```text
+access-control-allow-origin: https://trust-lead-ai.vercel.app
+```
+
+**3. Check dashboard metrics**
+
+```powershell
+curl.exe -i -H "Origin: https://trust-lead-ai.vercel.app" https://trustlead-ai-backend.onrender.com/api/dashboard/metrics
+```
+
+Expected result: `HTTP 200 OK` with a successful dashboard metrics response.
+
+### If the backend returns HTTP 502
+
+1. Open the [Render Dashboard](https://dashboard.render.com/).
+2. Select the TRUSTLEAD AI backend service.
+3. Check the service status and latest deployment.
+4. Inspect deployment logs for startup failures, application crashes, or database connection errors.
+5. If necessary, investigate the reported error before restarting or redeploying the service.
+6. Once the backend responds successfully, return to the deployed frontend.
+
+Hard-refresh the application using:
+
+```text
+Ctrl + Shift + R
+```
+
+Then verify that the dashboards and API requests are working.
+
+**Important:** Check the actual HTTP response and Render deployment logs before changing application code, CORS settings, or environment variables.
+
+### December 27, 2026: Production diagnostic note
+
+During the investigation of intermittent production errors:
+
+- The frontend initially reported HTTP 502, failed API requests, and missing CORS headers.
+- Subsequent tests confirmed that the backend health endpoint returned HTTP 200.
+- The dashboard metrics endpoint also returned HTTP 200.
+- The production CORS header was successfully verified.
+- No application-code failure was confirmed during the subsequent checks.
+
+The available evidence points to intermittent Render backend availability rather than a confirmed application-code or CORS configuration defect. However, the original cause remains unconfirmed because it has not been conclusively established from Render deployment logs.
+
+If similar errors occur again, verify backend availability and inspect Render logs before making application changes.
+
+---
+
+**Local development:** Uses SQLite and does not require a separate database installation.
+
+**Production deployment:** Uses the hosted Vercel frontend, Render backend, and configured production database.
