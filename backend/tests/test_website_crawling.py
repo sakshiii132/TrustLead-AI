@@ -360,7 +360,7 @@ def test_discovers_contact_page_from_an_internal_page(monkeypatch):
         <head><title>Contact Example</title></head>
         <body>
             <h1>Contact Us</h1>
-            <p>Email: hello@example.com</p>
+            <p>Email: hello@acme.test</p>
         </body>
     </html>
     """
@@ -389,15 +389,38 @@ def test_discovers_contact_page_from_an_internal_page(monkeypatch):
     assert "https://example.com/about" in calls
     assert "https://example.com/contact" in calls
     assert result["intelligence"]["pages_scanned"] == 3
-    assert "hello@example.com" in result["intelligence"]["emails"]
+    assert "hello@acme.test" in result["intelligence"]["emails"]
 
     email_source = next(
         item
         for item in result["intelligence"]["email_sources"]
-        if item["email"] == "hello@example.com"
+        if item["email"] == "hello@acme.test"
     )
 
     assert email_source["source_urls"] == [
         "https://example.com/contact"
     ]
     assert email_source["verification_status"] == "unverified"
+
+    evidence = result["intelligence"]["evidence_summary"]
+
+    assert evidence["company_name"]["value"] == "Example Company"
+    assert evidence["company_name"]["verification_status"] == "unverified"
+
+    assert evidence["employee_count"]["value"] is None
+    assert evidence["employee_count"]["verification_status"] == "insufficient"
+
+    assert evidence["revenue"]["value"] is None
+    assert evidence["revenue"]["verification_status"] == "insufficient"
+
+    assert evidence["contacts"]["unique_email_count"] == 1
+    assert evidence["contacts"]["unique_phone_count"] == 0
+
+    assert len(evidence["source_pages"]) == 3
+    assert {
+        page["source_url"] for page in evidence["source_pages"]
+    } == {
+        "https://example.com",
+        "https://example.com/about",
+        "https://example.com/contact",
+    }

@@ -1,4 +1,5 @@
 import sqlite3
+import psycopg
 
 from fastapi import APIRouter, HTTPException
 from pydantic import BaseModel, Field
@@ -62,7 +63,7 @@ def add_suppression(request: SuppressionRequest):
     except ValueError as error:
         raise HTTPException(status_code=400, detail=str(error))
 
-    except sqlite3.IntegrityError:
+    except (sqlite3.IntegrityError, psycopg.IntegrityError):
         raise HTTPException(
             status_code=409,
             detail="This identifier is already on the suppression list."

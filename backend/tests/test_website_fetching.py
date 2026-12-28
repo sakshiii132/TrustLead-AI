@@ -256,3 +256,85 @@ def test_https_uses_pinned_https_connection(monkeypatch):
 
     assert result["status_code"] == 200
     assert calls == [("example.com", 443, ["1.1.1.1"])]
+
+
+def test_detects_http_403():
+    result = website.detect_access_restriction(403)
+
+    assert result["access_status"] == "access_forbidden"
+    assert result["restriction_detected"] is True
+
+
+def test_detects_http_429():
+    result = website.detect_access_restriction(429)
+
+    assert result["access_status"] == "rate_limited"
+    assert result["restriction_detected"] is True
+
+
+def test_detects_captcha_html():
+    result = website.detect_access_restriction(
+        200,
+        "<html><body><div class='g-recaptcha'>Verify you are human</div></body></html>",
+    )
+
+    assert result["access_status"] == "captcha_detected"
+
+
+def test_detects_access_denied_html():
+    result = website.detect_access_restriction(
+        200,
+        "<html><body>Access denied. You do not have permission to access this page.</body></html>",
+    )
+
+    assert result["access_status"] == "access_denied"
+
+
+def test_normal_page_has_no_restriction():
+    result = website.detect_access_restriction(
+        200,
+        "<html><body>Welcome to Example Company.</body></html>",
+    )
+
+    assert result is None
+
+
+@pytest.mark.parametrize(
+    "status",
+    [403, 429],
+)
+def test_fetch_returns_structured_restriction_status(monkeypatch, status):
+    response = FakeResponse(status=status)
+    connection = FakeConnection(response)
+
+    monkeypatch.setattr(
+        website,
+        "validate_public_url",
+        lambda url: {
+            "hostname": "example.com",
+            "port": 80,
+            "resolved_addresses": ["8.8.8.8"],
+        },
+    )
+    monkeypatch.setattr(
+        website,
+        "PinnedHTTPConnection",
+        lambda *args, **kwargs: connection,
+    )
+
+    result = website.fetch_public_website("http://example.com")
+
+    assert result["status_code"] == status
+    assert result["html"] == ""
+    assert connection.closed
+
+def test_detects_request_has_been_blocked_html():
+    result = website.detect_access_restriction(
+        200,
+        "<html><body>Your request has been blocked. "
+        "This could be due to several reasons.</body></html>",
+    )
+
+    assert result is not None
+    assert result["access_status"] == "access_denied"
+    assert result["restriction_detected"] is True

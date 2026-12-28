@@ -1,7 +1,7 @@
-﻿from collections import defaultdict
+from collections import defaultdict
 from datetime import datetime, timezone
 
-from app.database.db import get_connection
+from app.database.db import get_connection, is_postgres
 
 
 
@@ -151,9 +151,32 @@ def save_evidence(records: list[dict]) -> int:
 def save_dataset_evidence(dataset_id: str, records: list[dict]) -> int:
     """Save dataset claims without duplicating them on repeated analysis."""
 
-    with get_connection() as connection:
-        connection.executemany(
-            """
+    if not records:
+        return 0
+
+    if is_postgres():
+        query = """
+            INSERT INTO evidence_history (
+                company, field, value, source, source_type,
+                source_url, checked_at, dataset_id
+            )
+            VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+            ON CONFLICT (
+                dataset_id,
+                (LOWER(company)),
+                (LOWER(field)),
+                value
+            )
+            WHERE dataset_id IS NOT NULL
+            DO UPDATE SET
+                source = excluded.source,
+                source_type = excluded.source_type,
+                source_url = excluded.source_url,
+                checked_at = excluded.checked_at,
+                recorded_at = CURRENT_TIMESTAMP
+        """
+    else:
+        query = """
             INSERT INTO evidence_history (
                 company, field, value, source, source_type,
                 source_url, checked_at, dataset_id
@@ -172,21 +195,24 @@ def save_dataset_evidence(dataset_id: str, records: list[dict]) -> int:
                 source_url = excluded.source_url,
                 checked_at = excluded.checked_at,
                 recorded_at = CURRENT_TIMESTAMP
-            """,
-            [
-                (
-                    record["company"],
-                    record["field"],
-                    record["value"],
-                    record["source"],
-                    record.get("source_type") or "unknown",
-                    str(record["source_url"]) if record.get("source_url") else None,
-                    record.get("checked_at"),
-                    dataset_id
-                )
-                for record in records
-            ]
+        """
+
+    parameters = [
+        (
+            record["company"],
+            record["field"],
+            record["value"],
+            record["source"],
+            record.get("source_type") or "unknown",
+            str(record["source_url"]) if record.get("source_url") else None,
+            record.get("checked_at"),
+            dataset_id
         )
+        for record in records
+    ]
+
+    with get_connection() as connection:
+        connection.executemany(query, parameters)
 
     return len(records)
 
@@ -490,17 +516,29 @@ def save_conflict_resolution(
     """Persist a human-reviewed conflict resolution."""
 
     with get_connection() as connection:
-        cursor = connection.execute(
-            """
-            INSERT INTO conflict_resolutions (
-                company, field, selected_value, reviewer, reason
+        if is_postgres():
+            cursor = connection.execute(
+                """
+                INSERT INTO conflict_resolutions (
+                    company, field, selected_value, reviewer, reason
+                )
+                VALUES (?, ?, ?, ?, ?)
+                RETURNING id
+                """,
+                (company, field, selected_value, reviewer, reason)
             )
-            VALUES (?, ?, ?, ?, ?)
-            """,
-            (company, field, selected_value, reviewer, reason)
-        )
-
-        resolution_id = cursor.lastrowid
+            resolution_id = cursor.fetchone()["id"]
+        else:
+            cursor = connection.execute(
+                """
+                INSERT INTO conflict_resolutions (
+                    company, field, selected_value, reviewer, reason
+                )
+                VALUES (?, ?, ?, ?, ?)
+                """,
+                (company, field, selected_value, reviewer, reason)
+            )
+            resolution_id = cursor.lastrowid
 
     return {
         "id": resolution_id,

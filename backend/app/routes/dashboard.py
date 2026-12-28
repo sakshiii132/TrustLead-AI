@@ -43,7 +43,7 @@ def get_dashboard_metrics():
         latest_dataset = connection.execute("""
             SELECT id
             FROM datasets
-            ORDER BY uploaded_at DESC, rowid DESC
+            ORDER BY uploaded_at DESC, id DESC
             LIMIT 1
         """).fetchone()
 
